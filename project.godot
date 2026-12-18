@@ -1,0 +1,58 @@
+; Engine configuration file.
+config_version=5
+
+[application]
+
+config/name="Letzte Stunde"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+boot_splash/bg_color=Color(0, 0, 0, 1)
+boot_splash/show_image=false
+
+[audio]
+
+general/default_playback_type.web=0
+
+[autoload]
+
+G="*res://src/g.gd"
+Sfx="*res://src/sfx.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/mode=3
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/vsync/vsync_mode=1
+
+[physics]
+
+common/physics_ticks_per_second=60
+3d/default_gravity=14.0
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
+limits/opengl/max_lights_per_object=12
+limits/opengl/max_renderable_lights=48
+environment/defaults/default_clear_color=Color(0, 0, 0, 1)
+anti_aliasing/quality/msaa_3d=0
+
+[shader_globals]
+
+psx_snap={
+"type": "vec2",
+"value": Vector2(240, 135)
+}
+psx_affine={
+"type": "float",
+"value": 0.45
+}
+glitch={
+"type": "float",
+"value": 0.0
+}

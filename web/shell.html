@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+<title>$GODOT_PROJECT_NAME</title>
+<style>
+html, body, #canvas { margin: 0; padding: 0; border: 0; }
+body { color: #d9d4c7; background: #000; overflow: hidden; touch-action: none; font-family: Georgia, 'Times New Roman', serif; }
+#canvas { display: block; }
+#canvas:focus { outline: none; }
+#gate { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #000; text-align: center; cursor: pointer; user-select: none; z-index: 2; }
+#gate h1 { font-weight: normal; letter-spacing: .28em; font-size: clamp(28px, 6vw, 72px); margin: 0 0 .5em .28em; color: #e8e2d2; }
+#gate p { margin: .35em 1.5em; font-size: clamp(13px, 1.6vw, 18px); color: #8d887c; }
+#gate .keys { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: clamp(11px, 1.3vw, 15px); color: #6f6b62; margin-top: 2.2em; }
+#go { margin-top: 2.6em; font-size: clamp(14px, 1.9vw, 21px); color: #e8e2d2; letter-spacing: .12em; min-height: 1.5em; }
+#go.ready { animation: pulse 2.4s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+#bar { width: min(340px, 60vw); height: 2px; background: #1c1b19; margin-top: 1.2em; }
+#bar i { display: block; height: 100%; width: 0; background: #8d887c; transition: width .2s linear; }
+#cred { color: #6f6b62; }
+#err { color: #d98c7c; white-space: pre-line; max-width: 42em; }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas">Dieser Browser unterstützt kein Canvas.</canvas>
+<noscript>Dieses Spiel braucht JavaScript.</noscript>
+<div id="gate">
+	<h1>LETZTE STUNDE</h1>
+	<p>Kopfhörer aufsetzen. Licht aus.</p>
+	<p class="keys">WASD laufen · Maus umsehen · Shift rennen · E benutzen · Esc Pause</p>
+	<div id="go">Lädt …</div>
+	<div id="bar"><i></i></div>
+	<p id="err"></p>
+	<p class="keys"><a id="cred" href="credits.html">Credits &amp; Lizenzen</a></p>
+</div>
+<script src="$GODOT_URL"></script>
+<script>
+const GODOT_CONFIG = $GODOT_CONFIG;
+const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+(function () {
+	const gate = document.getElementById('gate');
+	const go = document.getElementById('go');
+	const bar = document.querySelector('#bar i');
+	const err = document.getElementById('err');
+	function fail(e) {
+		console.error(e);
+		go.textContent = 'Das Spiel kann hier nicht starten.';
+		go.classList.remove('ready');
+		err.textContent = (e instanceof Error) ? e.message : String(e);
+		gate.style.cursor = 'default';
+	}
+	// Testhaken fuer automatische Laeufe: ?t=<testskript>&x=<weitere Argumente>
+	const q = new URLSearchParams(location.search);
+	const extra = [];
+	if (q.has('t')) { extra.push('--', '--test=' + q.get('t')); (q.get('x') || '').split(' ').filter(Boolean).forEach((a) => extra.push(a)); }
+	const cfg = Object.assign({}, GODOT_CONFIG, {
+		onProgress: function (cur, total) {
+			if (cur > 0 && total > 0) { bar.style.width = Math.min(100, 100 * cur / total) + '%'; }
+		},
+	});
+	const engine = new Engine(cfg);
+	const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
+	const hint = '\nBitte ein normales (nicht privates) Fenster in Chrome, Edge oder Firefox benutzen.';
+	if (missing.length !== 0) {
+		// GitHub Pages sendet keine Isolations-Header: ein Service Worker reicht sie nach.
+		// Er muss erst aktiv sein, dann wird einmal neu geladen.
+		const tries = parseInt(sessionStorage.getItem('ls_coi') || '0', 10);
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator && tries < 3) {
+			sessionStorage.setItem('ls_coi', String(tries + 1));
+			go.textContent = 'Bereitet vor …';
+			const active = Promise.resolve().then(() => engine.installServiceWorker()).then(() => navigator.serviceWorker.ready).then((reg) => {
+				const sw = reg.active;
+				if (!sw || sw.state === 'activated') { return null; }
+				return new Promise((resolve) => { sw.addEventListener('statechange', () => { if (sw.state === 'activated') { resolve(); } }); });
+			});
+			Promise.race([active, new Promise((resolve, reject) => { setTimeout(() => reject(new Error('Service Worker wurde nicht aktiv.')), 20000); })])
+				.then(() => { window.location.reload(); })
+				.catch((e) => { fail('Dem Browser fehlt: ' + missing.join(', ') + '\n' + e.message + hint); });
+		} else {
+			fail('Dem Browser fehlt: ' + missing.join(', ') + hint);
+		}
+		return;
+	}
+	sessionStorage.removeItem('ls_coi');
+	const exe = cfg.executable;
+	const pack = cfg.mainPack || (exe + '.pck');
+	let ready = false;
+	let started = false;
+	Promise.all([engine.init(exe), engine.preloadFile(pack, pack)]).then(() => {
+		ready = true;
+		bar.style.width = '100%';
+		go.textContent = 'Klicken zum Starten';
+		go.classList.add('ready');
+		if (q.has('t')) { start(); }
+	}, fail);
+	function start() {
+		if (!ready || started) { return; }
+		started = true;
+		go.textContent = 'Startet …';
+		go.classList.remove('ready');
+		engine.start({ args: ['--main-pack', pack].concat(cfg.args || [], extra) }).then(() => {
+			gate.remove();
+			document.getElementById('canvas').focus();
+		}, fail);
+	}
+	document.getElementById('cred').addEventListener('click', (e) => { e.stopPropagation(); });
+	gate.addEventListener('click', start);
+	window.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { start(); } });
+}());
+</script>
+</body>
+</html>

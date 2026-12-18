@@ -1,0 +1,11 @@
+# Godot
+.godot/
+*.translation
+
+# Fremde Rohdateien (Lizenzen erlauben nur die Weitergabe im fertigen Spiel, siehe CREDITS.md)
+assets/
+dl/
+
+# Testausgaben
+shots/
+__pycache__/
