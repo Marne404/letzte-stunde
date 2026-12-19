@@ -25,6 +25,7 @@ var touch_box: Control
 var _tbtn := {}
 var _tclaim := {}
 var _look_i := -1
+var _look_p := Vector2.ZERO
 var _look_t0 := 0
 var _look_move := 0.0
 var _pause_pos: Array[int] = []
@@ -498,6 +499,7 @@ func _input(e: InputEvent) -> void:
 				joy_base.global_position = e.position - joy_base.size * 0.5
 			elif G.ctrl != "desktop" and _look_i < 0:
 				_look_i = e.index
+				_look_p = e.position
 				_look_t0 = Time.get_ticks_msec()
 				_look_move = 0.0
 		else:
@@ -522,9 +524,13 @@ func _input(e: InputEvent) -> void:
 			if not get_tree().paused:
 				_joy_set(v)
 		elif e.index == _look_i:
-			_look_move += e.relative.length()
+			# Weg selbst aus der Fingerposition rechnen: e.relative stimmt im Browser
+			# nicht, sobald ein zweiter Finger (Steuerknueppel) auf dem Bildschirm liegt
+			var rel: Vector2 = e.position - _look_p
+			_look_p = e.position
+			_look_move += rel.length()
 			if not get_tree().paused and G.player:
-				G.player.look_by(e.relative, G.mouse_sens * 1.5)
+				G.player.look_by(rel, G.mouse_sens * 1.5)
 		get_viewport().set_input_as_handled()
 
 func _unhandled_input(e: InputEvent) -> void:

@@ -52,6 +52,21 @@ const pw = require('playwright');
           await p.screenshot({ path: out + '_drag.png' });
           await touchEv('touchEnd', []);
         }
+        if (s.k === 'duo') {   // zwei Finger: links Knueppel halten (wackelt leicht), rechts wischen: duo:jx,jy,x1,y1,x2,y2
+          const [jx, jy, x1, y1, x2, y2] = xy(s.v);
+          await touchEv('touchStart', [[jx, jy]]);
+          await touchEv('touchMove', [[jx, jy - 90]]);
+          await p.waitForTimeout(300);
+          await touchEv('touchStart', [[jx, jy - 90], [x1, y1]]);
+          for (let i = 1; i <= 24; i++) {
+            const w = (i % 3 === 0) ? 3 : 0;   // der Laufdaumen bewegt sich nur manchmal ein wenig
+            await touchEv('touchMove', [[jx + w, jy - 90], [x1 + (x2 - x1) * i / 24, y1 + (y2 - y1) * i / 24]]);
+            await p.waitForTimeout(25);
+          }
+          await touchEv('touchEnd', [[jx, jy - 90]]);
+          await p.waitForTimeout(100);
+          await touchEv('touchEnd', []);
+        }
         if (s.k === 'swipe') {
           const [x1, y1, x2, y2] = xy(s.v);
           await touchEv('touchStart', [[x1, y1]]);

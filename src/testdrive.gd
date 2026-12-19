@@ -48,7 +48,7 @@ func _ready() -> void:
 			"wipe":
 				G.ui._wipe()
 			"opts":
-				print("OPTS ctrl=", G.ctrl, " datei=", FileAccess.file_exists(G.SAVE), " titel=", G.ui.title_open, " pause=", get_tree().paused, " ex=", snapped(G.player.exertion, 0.01), " fear=", snapped(G.player.fear, 0.01), " v=", snapped(G.player.hspeed, 0.01))
+				print("OPTS ctrl=", G.ctrl, " datei=", FileAccess.file_exists(G.SAVE), " titel=", G.ui.title_open, " pause=", get_tree().paused, " ex=", snapped(G.player.exertion, 0.01), " fear=", snapped(G.player.fear, 0.01), " v=", snapped(G.player.hspeed, 0.01), " yaw=", snapped(rad_to_deg(G.player.yaw), 0.1), " pitch=", snapped(rad_to_deg(G.player.pitch), 0.1))
 			"free":
 				G.player.can_move = true
 			"call":
