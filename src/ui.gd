@@ -17,6 +17,7 @@ var pause_box: Control
 var pause_lbl: Label
 var choice_box: Control
 var _sub_id := 0
+var _sub_tw: Tween
 var _hint := ""
 var title_open := false
 var _pause_sel := 0
@@ -578,17 +579,17 @@ func _fmt(text: String, who: String) -> String:
 # Zeigt eine Zeile und kehrt sofort zurueck.
 func say(text: String, who := "", dur := -1.0) -> float:
 	_sub_id += 1
-	var id := _sub_id
 	if dur < 0.0:
-		dur = clamp(1.6 + text.length() * 0.058, 2.2, 8.0)
+		dur = clamp(1.8 + text.length() * 0.07, 3.0, 9.5)
 	sub.text = _fmt(text, who)
 	sub.modulate.a = 0.0
-	var tw := create_tween()
-	tw.tween_property(sub, "modulate:a", 1.0, 0.25)
-	tw.tween_interval(dur)
-	tw.tween_callback(func():
-		if _sub_id == id:
-			create_tween().tween_property(sub, "modulate:a", 0.0, 0.5))
+	# nur ein Ablauf zugleich: sonst blendet das Ausblenden der vorigen Zeile die neue mit aus
+	if _sub_tw and _sub_tw.is_valid():
+		_sub_tw.kill()
+	_sub_tw = create_tween()
+	_sub_tw.tween_property(sub, "modulate:a", 1.0, 0.25)
+	_sub_tw.tween_interval(dur)
+	_sub_tw.tween_property(sub, "modulate:a", 0.0, 0.5)
 	return dur
 
 # Zeigt eine Zeile und wartet, bis sie vorbei ist.
@@ -598,6 +599,8 @@ func line(text: String, who := "", dur := -1.0) -> void:
 
 func clear_sub() -> void:
 	_sub_id += 1
+	if _sub_tw and _sub_tw.is_valid():
+		_sub_tw.kill()
 	sub.modulate.a = 0.0
 
 func hint(text: String) -> void:

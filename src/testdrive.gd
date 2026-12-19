@@ -49,6 +49,23 @@ func _ready() -> void:
 				G.ui._wipe()
 			"opts":
 				print("OPTS ctrl=", G.ctrl, " datei=", FileAccess.file_exists(G.SAVE), " titel=", G.ui.title_open, " pause=", get_tree().paused, " ex=", snapped(G.player.exertion, 0.01), " fear=", snapped(G.player.fear, 0.01), " v=", snapped(G.player.hspeed, 0.01), " yaw=", snapped(rad_to_deg(G.player.yaw), 0.1), " pitch=", snapped(rad_to_deg(G.player.pitch), 0.1))
+			"subs":
+				# Untertitel mitschreiben: subs <sekunden>
+				var t_end := float(c[1])
+				var tt := 0.0
+				var row := ""
+				var last := ""
+				while tt < t_end:
+					await get_tree().create_timer(0.25, true, false, true).timeout
+					tt += 0.25
+					var txt: String = G.ui.sub.get_parsed_text()
+					if txt != last:
+						if last != "":
+							print("SUB ", row, "  | ", last.left(46))
+						row = ""
+						last = txt
+					row += str(int(round(G.ui.sub.modulate.a * 9.0)))
+				print("SUB ", row, "  | ", last.left(46))
 			"free":
 				G.player.can_move = true
 			"call":
