@@ -35,6 +35,7 @@ func _ready() -> void:
 	_scan()
 	for i in 14:
 		var p := AudioStreamPlayer.new()
+		_pb(p)
 		add_child(p)
 		_pool2d.append(p)
 
@@ -125,11 +126,17 @@ func stream(name: String) -> AudioStream:
 				break
 	return lib[name]
 
+# "Einfacher Ton": der Browser spielt die Klaenge selbst ab (keine Effekte, dafuer kein Knacken)
+func _pb(p: Node) -> void:
+	if G.simple_audio:
+		p.set("playback_type", AudioServer.PLAYBACK_TYPE_SAMPLE)
+
 func _free2d() -> AudioStreamPlayer:
 	for p in _pool2d:
 		if not p.playing:
 			return p
 	var np := AudioStreamPlayer.new()
+	_pb(np)
 	add_child(np)
 	_pool2d.append(np)
 	return np
@@ -139,6 +146,7 @@ func _free3d() -> AudioStreamPlayer3D:
 		if is_instance_valid(p) and not p.playing and not p.has_meta("held"):
 			return p
 	var np := AudioStreamPlayer3D.new()
+	_pb(np)
 	np.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 	np.attenuation_filter_cutoff_hz = 9000.0
 	np.attenuation_filter_db = -18.0
@@ -185,6 +193,7 @@ func loop(id: String, name: String, db := 0.0, bus := "Amb", fade := 1.5, pitch 
 		return
 	s = _looped(s)
 	var p := AudioStreamPlayer.new()
+	_pb(p)
 	p.stream = s
 	p.bus = bus
 	p.pitch_scale = pitch
@@ -202,6 +211,7 @@ func loop_at(id: String, name: String, pos: Vector3, db := 0.0, unit := 6.0, max
 	if s == null or world_root == null:
 		return null
 	var p := AudioStreamPlayer3D.new()
+	_pb(p)
 	p.stream = _looped(s)
 	p.bus = bus
 	p.volume_db = db

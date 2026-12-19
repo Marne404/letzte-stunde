@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1797636281|4498382';
+const CACHE_VERSION = '1797669939|3287651';
 /** @type {string} */
 const CACHE_PREFIX = 'Letzte Stunde-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
@@ -164,3 +164,17 @@ self.addEventListener('message', (event) => {
 	});
 });
 
+
+// --- Zusatz: Updates sofort aktivieren ---
+let hadOldCache = false;
+self.addEventListener('install', (event) => {
+	event.waitUntil(caches.keys().then((keys) => {
+		hadOldCache = keys.some((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE_NAME);
+	}).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', (event) => {
+	event.waitUntil(self.clients.claim().then(() => {
+		if (!hadOldCache) { return null; }
+		return self.clients.matchAll({ type: 'window' }).then((cs) => { cs.forEach((c) => { c.navigate(c.url).catch(() => {}); }); });
+	}));
+});

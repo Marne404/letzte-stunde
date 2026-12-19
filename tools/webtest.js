@@ -5,7 +5,13 @@ const pw = require('playwright');
   const [url, out, secs = '25', eng = 'chromium'] = process.argv.slice(2);
   const opts = eng === 'chromium' ? { executablePath: process.env.PW_EXE, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--use-angle=gl', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] } : {};
   const b = await pw[eng].launch(opts);
-  const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+  // DEVICE=ipad: wie ein iPad im Querformat (Touch, iPad-Kennung) -> Seite waehlt die Variante ohne Threads
+  const ctxOpts = process.env.DEVICE === 'ipad' ? Object.assign({}, pw.devices['iPad Pro 11 landscape']) : { viewport: { width: 1280, height: 720 } };
+  const ctx = await b.newContext(ctxOpts);
+  const p = await ctx.newPage();
+  const cdp = eng === 'chromium' ? await ctx.newCDPSession(p) : null;
+  const touchEv = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((q, i) => ({ x: q[0], y: q[1], id: i })) });
+  const xy = (v) => v.split(',').map(Number);
   const logs = [];
   p.on('console', (m) => logs.push('[' + m.type() + '] ' + m.text()));
   p.on('pageerror', (e) => logs.push('[pageerror] ' + e.message));
@@ -17,8 +23,10 @@ const pw = require('playwright');
     const txt = await p.evaluate(() => { const g = document.getElementById('go'); return g ? g.textContent : 'GONE'; }).catch(() => 'NAV');
     if (txt === 'GONE') { started = true; break; }
     if (txt.startsWith('Klicken')) { await p.mouse.click(640, 400).catch(() => {}); }
+    if (txt.startsWith('Tippen')) { await p.touchscreen.tap(600, 400).catch(() => {}); }
     if (txt.startsWith('Das Spiel kann')) { break; }
   }
+  console.log('mode=' + await p.evaluate(() => performance.getEntriesByType('resource').some((r) => r.name.includes('/nt/index.wasm')) ? 'nt' : 'mt') + ' viewport=' + JSON.stringify(p.viewportSize()));
   console.log('started=' + started + ' after ' + ((Date.now() - t0) / 1000).toFixed(1) + 's isolated=' + await p.evaluate(() => self.crossOriginIsolated));
   const n = parseInt(secs, 10);
   const steps = (process.env.STEPS || '').split(';').filter(Boolean);   // z. B. "5:key:e;12:shot:a"
@@ -33,6 +41,15 @@ const pw = require('playwright');
         if (s.k === 'down') { await p.keyboard.down(s.v); }
         if (s.k === 'up') { await p.keyboard.up(s.v); }
         if (s.k === 'click') { await p.mouse.click(640, 360); }
+        if (s.k === 'tap') { const [x, y] = xy(s.v); await p.touchscreen.tap(x, y); }
+        if (s.k === 'tdown') { await touchEv('touchStart', [xy(s.v)]); }
+        if (s.k === 'tup') { await touchEv('touchEnd', []); }
+        if (s.k === 'swipe') {
+          const [x1, y1, x2, y2] = xy(s.v);
+          await touchEv('touchStart', [[x1, y1]]);
+          for (let i = 1; i <= 12; i++) { await touchEv('touchMove', [[x1 + (x2 - x1) * i / 12, y1 + (y2 - y1) * i / 12]]); await p.waitForTimeout(25); }
+          await touchEv('touchEnd', []);
+        }
         if (s.k === 'shot') { await p.screenshot({ path: out + '_' + s.v + '.png' }); }
       }
     }

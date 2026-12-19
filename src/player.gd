@@ -193,10 +193,17 @@ func set_yaw_deg(d: float) -> void:
 	yaw = deg_to_rad(d)
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventMouseMotion and can_look and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= e.relative.x * G.mouse_sens
-		pitch -= e.relative.y * G.mouse_sens
-		_clamp_look()
+	if e is InputEventMouseMotion and can_look:
+		# ohne gefangene Maus (z. B. iPad-Trackpad): mit gedrueckter rechter Taste umsehen
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or (e.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0:
+			look_by(e.relative, G.mouse_sens)
+
+func look_by(rel: Vector2, sens: float) -> void:
+	if not can_look:
+		return
+	yaw -= rel.x * sens
+	pitch -= rel.y * sens
+	_clamp_look()
 
 func _clamp_look() -> void:
 	pitch = clamp(pitch, deg_to_rad(-78), deg_to_rad(78))

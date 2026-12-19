@@ -4,7 +4,7 @@ Ein kurzes First-Person-Horrorspiel im PSX-Look mit Bodycam-Kamera. Der Schultag
 
 **Im Browser spielen:** https://marne404.github.io/letzte-stunde/
 
-Kopfhörer aufsetzen, Licht aus. Gespielt wird mit Tastatur und Maus in einem Desktop-Browser (Chrome, Edge oder Firefox, kein privates Fenster).
+Kopfhörer aufsetzen, Licht aus. Gespielt wird mit Tastatur und Maus in einem Desktop-Browser (Chrome, Edge oder Firefox) oder auf dem iPad mit Tastatur und Touch.
 
 | Taste | Aktion |
 | --- | --- |
@@ -15,6 +15,8 @@ Kopfhörer aufsetzen, Licht aus. Gespielt wird mit Tastatur und Maus in einem De
 | F | zweite Auswahl |
 | Esc | Pause, Einstellungen |
 
+Auf dem iPad: wischen = umsehen, kurz tippen = benutzen. Für „halten“ gibt es die Taste **E** auf dem Bildschirm, dazu **F** und Pause (oben links). Laufen und Rennen gehen über die Tastatur. Das Pausemenü lässt sich antippen; knackt der Ton, dort „Ton“ auf „einfach“ stellen.
+
 Der Spielstand wird pro Schleife im Browser gespeichert. Sprache: Deutsch.
 
 ## Aufbau
@@ -23,7 +25,7 @@ Der Spielstand wird pro Schleife im Browser gespeichert. Sprache: Deutsch.
 - `shaders/` – PSX-Material (Vertex-Snapping, affine Texturen), Himmel, Kamera-/Linsen-Effekte.
 - `tools/` – Hilfsskripte: Asset-Aufbereitung, automatische Testläufe, Web-Build.
 - `web/` – Startseite für den Web-Export.
-- `docs/` – der fertige Web-Build, den GitHub Pages ausliefert.
+- `docs/` – der fertige Web-Build, den GitHub Pages ausliefert: eine Variante mit Threads für Desktop-Browser und eine ohne Threads (`docs/nt/`) für iPad/iPhone und als Rückfall. Beide benutzen dasselbe Spielpaket.
 
 ## Assets
 

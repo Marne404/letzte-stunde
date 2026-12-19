@@ -21,6 +21,13 @@ var _hint := ""
 var title_open := false
 var _pause_sel := 0
 var _prev_cap := false
+var touch_box: Control
+var _tbtn := {}
+var _tclaim := {}
+var _look_i := -1
+var _look_t0 := 0
+var _look_move := 0.0
+var _pause_pos: Array[int] = []
 
 func _ready() -> void:
 	layer = 5
@@ -111,6 +118,7 @@ func _ready() -> void:
 	root.add_child(small)
 	_build_title()
 	_build_pause()
+	_build_touch()
 
 func _label(f: Font, size: int, col: Color) -> Label:
 	var l := Label.new()
@@ -180,18 +188,35 @@ func _build_pause() -> void:
 	pause_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	pause_box.add_child(pause_lbl)
 
+func _pause_rows() -> Array:
+	var r := ["resume", "sens", "vol", "full"]
+	if G.can_simple_audio:
+		r.append("audio")
+	r.append("quit")
+	return r
+
 func _pause_text() -> void:
-	var rows := [
-		"Weiter",
-		"Maus-Empfindlichkeit   < %d >" % int(round(G.mouse_sens / 0.0022 * 10.0)),
-		"Lautstärke   < %d >" % int(round(G.volume * 10.0)),
-		"Vollbild umschalten",
-		"Zum Titel" if G.web else "Beenden",
-	]
+	var names := {
+		"resume": "Weiter",
+		"sens": "Maus-/Wisch-Empfindlichkeit   < %d >" % int(round(G.mouse_sens / 0.0022 * 10.0)),
+		"vol": "Lautstärke   < %d >" % int(round(G.volume * 10.0)),
+		"full": "Vollbild umschalten",
+		"audio": "Ton   < %s >" % ("einfach (ohne Hall)" if G.simple_audio else "voll"),
+		"quit": "Zum Titel" if G.web else "Beenden",
+	}
+	var rows := _pause_rows()
 	var s := "PAUSE\n\n"
+	_pause_pos.clear()
 	for i in rows.size():
-		s += ("> " if i == _pause_sel else "  ") + rows[i] + "\n"
-	s += "\n[W/S] wählen   [A/D] ändern   [E] bestätigen\n\nWASD laufen · Maus umsehen · Shift rennen · E benutzen"
+		_pause_pos.append(s.length() + 2)
+		s += ("> " if i == _pause_sel else "  ") + names[rows[i]] + "\n"
+	if G.touch:
+		s += "\nZeile antippen · bei < > links oder rechts tippen"
+	else:
+		s += "\n[W/S] wählen   [A/D] ändern   [E] bestätigen"
+	if G.can_simple_audio:
+		s += "\nKnackt der Ton? Dann \"Ton\" auf einfach stellen."
+	s += "\n\nWASD laufen · Maus/Wischen umsehen · Shift rennen · E/Tippen benutzen"
 	pause_lbl.text = s
 
 func toggle_pause() -> void:
@@ -200,11 +225,168 @@ func toggle_pause() -> void:
 	pause_box.visible = p
 	_pause_sel = 0
 	if p:
+		_release_touch()
 		_pause_text()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	else:
 		G.save_opts()
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _pause_adjust(d: float) -> void:
+	match _pause_rows()[_pause_sel]:
+		"sens":
+			G.mouse_sens = clamp(G.mouse_sens + d * 0.00022, 0.00022, 0.0066)
+		"vol":
+			G.volume = clamp(G.volume + d * 0.1, 0.0, 1.5)
+			Sfx.set_volume(G.volume)
+		"audio":
+			_pause_confirm()
+
+func _pause_confirm() -> void:
+	match _pause_rows()[_pause_sel]:
+		"resume":
+			toggle_pause()
+		"full":
+			var w := get_window()
+			w.mode = Window.MODE_WINDOWED if w.mode != Window.MODE_WINDOWED else Window.MODE_EXCLUSIVE_FULLSCREEN
+		"audio":
+			# wirkt erst nach dem Neuladen (der Spielstand der Schleife bleibt)
+			G.simple_audio = not G.simple_audio
+			G.save_opts()
+			JavaScriptBridge.eval("setTimeout(function(){location.reload()}, 300)")
+		"quit":
+			G.save_opts()
+			if G.web:
+				JavaScriptBridge.eval("location.reload()")
+			else:
+				get_tree().quit()
+
+# Pausemenue per Finger: Zeile antippen; bei Reglern links/rechts
+func _pause_touch(pos: Vector2) -> void:
+	var rows := _pause_rows()
+	var row := -1
+	var best := 1e9
+	for i in min(rows.size(), _pause_pos.size()):
+		# Lage der Zeile direkt aus dem gesetzten Text lesen; die naechste Zeile gewinnt
+		var r: Rect2 = pause_lbl.get_character_bounds(_pause_pos[i])
+		var dy: float = abs(pos.y - (pause_lbl.global_position.y + r.position.y + r.size.y * 0.5))
+		if dy < best and dy <= r.size.y * 0.75:
+			best = dy
+			row = i
+	if row < 0:
+		return
+	_pause_sel = row
+	if rows[row] == "sens" or rows[row] == "vol":
+		_pause_adjust(-1.0 if pos.x < pause_lbl.global_position.x + pause_lbl.size.x * 0.5 else 1.0)
+	else:
+		_pause_confirm()
+	if get_tree().paused:
+		_pause_text()
+
+# --- Touch (iPad): wischen = umsehen, tippen = benutzen, Tasten E / F / Pause ---
+
+func _build_touch() -> void:
+	touch_box = Control.new()
+	touch_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	touch_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	touch_box.visible = false
+	root.add_child(touch_box)
+	_tbtn["use"] = _touch_button("E", 1.0, 1.0, Rect2(-176, -196, 124, 124), 54)
+	_tbtn["reflex"] = _touch_button("F", 1.0, 1.0, Rect2(-150, -312, 84, 84), 40)
+	_tbtn["pause"] = _touch_button("II", 0.0, 0.0, Rect2(26, 26, 66, 66), 30)
+
+func _touch_button(text: String, ax: float, ay: float, r: Rect2, fs: int) -> Panel:
+	var b := Panel.new()
+	b.anchor_left = ax
+	b.anchor_right = ax
+	b.anchor_top = ay
+	b.anchor_bottom = ay
+	b.offset_left = r.position.x
+	b.offset_top = r.position.y
+	b.offset_right = r.position.x + r.size.x
+	b.offset_bottom = r.position.y + r.size.y
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for st in ["up", "down"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(1, 1, 1, 0.07 if st == "up" else 0.3)
+		sb.border_color = Color(1, 1, 1, 0.34)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(int(r.size.x * 0.5))
+		sb.corner_detail = 12
+		b.set_meta(st, sb)
+	b.add_theme_stylebox_override("panel", b.get_meta("up"))
+	var l := _label(f_main, fs, Color(1, 1, 1, 0.6))
+	l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.text = text
+	b.add_child(l)
+	touch_box.add_child(b)
+	return b
+
+func _touch_hit(pos: Vector2) -> String:
+	for k in _tbtn:
+		if (_tbtn[k] as Control).get_global_rect().grow(16).has_point(pos):
+			return k
+	return ""
+
+func _touch_btn(k: String, down: bool) -> void:
+	(_tbtn[k] as Panel).add_theme_stylebox_override("panel", _tbtn[k].get_meta("down" if down else "up"))
+	match k:
+		"pause":
+			if down:
+				toggle_pause()
+		"use", "reflex":
+			if get_tree().paused:
+				return
+			if down:
+				G.tap(k)
+				Input.action_press(k)
+			else:
+				Input.action_release(k)
+
+func _release_touch() -> void:
+	for i in _tclaim:
+		var k: String = _tclaim[i]
+		(_tbtn[k] as Panel).add_theme_stylebox_override("panel", _tbtn[k].get_meta("up"))
+		if k != "pause":
+			Input.action_release(k)
+	_tclaim.clear()
+	_look_i = -1
+
+func _input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch:
+		if not G.touch:
+			G.touch = true
+			touch_box.visible = true
+		if e.pressed:
+			var k := _touch_hit(e.position)
+			if k != "":
+				_tclaim[e.index] = k
+				_touch_btn(k, true)
+			elif get_tree().paused:
+				_pause_touch(e.position)
+			elif _look_i < 0:
+				_look_i = e.index
+				_look_t0 = Time.get_ticks_msec()
+				_look_move = 0.0
+		else:
+			if _tclaim.has(e.index):
+				var k2: String = _tclaim[e.index]
+				_tclaim.erase(e.index)
+				_touch_btn(k2, false)
+			elif e.index == _look_i:
+				_look_i = -1
+				# kurzes Antippen ohne Wischen = benutzen
+				if _look_move < 24.0 and Time.get_ticks_msec() - _look_t0 < 330:
+					G.tap("use")
+		get_viewport().set_input_as_handled()
+	elif e is InputEventScreenDrag:
+		if e.index == _look_i:
+			_look_move += e.relative.length()
+			if not get_tree().paused and G.player:
+				G.player.look_by(e.relative, G.mouse_sens * 1.5)
+		get_viewport().set_input_as_handled()
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("pause"):
@@ -218,29 +400,15 @@ func _unhandled_input(e: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if not get_tree().paused:
 		return
+	var n := _pause_rows().size()
 	if e.is_action_pressed("fwd"):
-		_pause_sel = (_pause_sel + 4) % 5
+		_pause_sel = (_pause_sel + n - 1) % n
 	elif e.is_action_pressed("back"):
-		_pause_sel = (_pause_sel + 1) % 5
+		_pause_sel = (_pause_sel + 1) % n
 	elif e.is_action_pressed("left") or e.is_action_pressed("right"):
-		var d := -1.0 if e.is_action_pressed("left") else 1.0
-		if _pause_sel == 1:
-			G.mouse_sens = clamp(G.mouse_sens + d * 0.00022, 0.00022, 0.0066)
-		elif _pause_sel == 2:
-			G.volume = clamp(G.volume + d * 0.1, 0.0, 1.5)
-			Sfx.set_volume(G.volume)
+		_pause_adjust(-1.0 if e.is_action_pressed("left") else 1.0)
 	elif e.is_action_pressed("use") and not (e is InputEventMouseButton):
-		match _pause_sel:
-			0: toggle_pause()
-			3:
-				var w := get_window()
-				w.mode = Window.MODE_WINDOWED if w.mode != Window.MODE_WINDOWED else Window.MODE_EXCLUSIVE_FULLSCREEN
-			4:
-				G.save_opts()
-				if G.web:
-					JavaScriptBridge.eval("location.reload()")
-				else:
-					get_tree().quit()
+		_pause_confirm()
 	if get_tree().paused:
 		_pause_text()
 

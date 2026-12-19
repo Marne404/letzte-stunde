@@ -17,6 +17,9 @@ var osd_base := 48211       # Zaehler, den die Kamera einblendet
 var flags := {}
 var test := false
 var web := OS.has_feature("web")
+var touch := false           # sobald ein Finger den Bildschirm beruehrt hat
+var simple_audio := false    # Browser ohne Threads: Ton ohne Effekte, falls es knackt
+var can_simple_audio := OS.has_feature("web") and not OS.has_feature("threads")
 var args := {}
 var mouse_sens := 0.0022
 var volume := 1.0
@@ -41,6 +44,7 @@ func _ready() -> void:
 	if cf.load(SAVE) == OK:
 		mouse_sens = cf.get_value("opt", "sens", mouse_sens)
 		volume = cf.get_value("opt", "vol", volume)
+		simple_audio = can_simple_audio and bool(cf.get_value("opt", "simple_audio", false))
 
 # Tastendruecke als Ereignis zaehlen: ein sehr kurzer Druck (oder ein langsames Bild)
 # geht sonst zwischen zwei Abfragen verloren.
@@ -53,6 +57,11 @@ func _input(e: InputEvent) -> void:
 		if e.is_action_pressed(a):
 			_taps[a] += 1
 
+# Tippen / Bildschirmtaste zaehlt wie ein Tastendruck
+func tap(a: String) -> void:
+	if not get_tree().paused:
+		_taps[a] += 1
+
 func tap_n(a: String) -> int:
 	return _taps.get(a, 0)
 
@@ -61,6 +70,7 @@ func save_opts() -> void:
 	cf.load(SAVE)
 	cf.set_value("opt", "sens", mouse_sens)
 	cf.set_value("opt", "vol", volume)
+	cf.set_value("opt", "simple_audio", simple_audio)
 	cf.save(SAVE)
 
 func set_flag(n: String, v = true) -> void:
@@ -100,6 +110,9 @@ func _setup_input() -> void:
 	_key("right", [KEY_D, KEY_RIGHT])
 	_key("sprint", [KEY_SHIFT], JOY_BUTTON_LEFT_STICK)
 	_key("use", [KEY_E], JOY_BUTTON_A)
+	var mb := InputEventMouseButton.new()
+	mb.button_index = MOUSE_BUTTON_LEFT
+	InputMap.action_add_event("use", mb)
 	_key("reflex", [KEY_F], JOY_BUTTON_X)
 	_key("pause", [KEY_ESCAPE], JOY_BUTTON_START)
 	_key("skip", [KEY_SPACE, KEY_ENTER], JOY_BUTTON_B)
