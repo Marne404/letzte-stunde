@@ -28,6 +28,15 @@ var _look_i := -1
 var _look_t0 := 0
 var _look_move := 0.0
 var _pause_pos: Array[int] = []
+var _title_cont := false
+var _wipe_armed := false
+var _pause_peek := 0.0
+var _sprint_on := false
+var joy_base: Panel
+var joy_knob: Panel
+var _joy_i := -1
+var _joy_c := Vector2.ZERO
+var _joy_held := {}
 
 func _ready() -> void:
 	layer = 5
@@ -167,8 +176,17 @@ func show_title(can_continue: bool) -> void:
 	title_box.visible = true
 	title_box.modulate.a = 0.0
 	create_tween().tween_property(title_box, "modulate:a", 1.0, 2.0)
+	_title_cont = can_continue
+	_title_text()
+
+func _title_text() -> void:
 	var m: Label = title_box.get_node("menu")
-	m.text = "[E]  Beginnen" + ("\n[F]  Weiterspielen" if can_continue else "") + "\n[ESC]  Einstellungen"
+	var t := "[E]  Beginnen" + ("\n[F]  Weiterspielen" if _title_cont else "") + "\n[ESC]  Einstellungen"
+	if G.ctrl == "touch":
+		t = "Tippen  ·  Beginnen" + ("\n[F]  Weiterspielen" if _title_cont else "") + "\n[II]  Einstellungen"
+	elif G.ctrl == "hybrid":
+		t = "[E] oder Tippen  ·  Beginnen" + ("\n[F]  Weiterspielen" if _title_cont else "") + "\n[ESC] oder [II]  Einstellungen"
+	m.text = t
 
 func hide_title() -> void:
 	title_open = false
@@ -189,19 +207,22 @@ func _build_pause() -> void:
 	pause_box.add_child(pause_lbl)
 
 func _pause_rows() -> Array:
-	var r := ["resume", "sens", "vol", "full"]
+	var r := ["resume", "ctrl", "sens", "vol", "full"]
 	if G.can_simple_audio:
 		r.append("audio")
+	r.append("wipe")
 	r.append("quit")
 	return r
 
 func _pause_text() -> void:
 	var names := {
 		"resume": "Weiter",
+		"ctrl": "Steuerung   < %s >" % G.CTRL_NAMES[G.ctrl],
 		"sens": "Maus-/Wisch-Empfindlichkeit   < %d >" % int(round(G.mouse_sens / 0.0022 * 10.0)),
 		"vol": "Lautstärke   < %d >" % int(round(G.volume * 10.0)),
 		"full": "Vollbild umschalten",
 		"audio": "Ton   < %s >" % ("einfach (ohne Hall)" if G.simple_audio else "voll"),
+		"wipe": "Wirklich alles löschen?  Nochmal bestätigen" if _wipe_armed else "Daten löschen (Spielstand + Einstellungen)",
 		"quit": "Zum Titel" if G.web else "Beenden",
 	}
 	var rows := _pause_rows()
@@ -216,7 +237,13 @@ func _pause_text() -> void:
 		s += "\n[W/S] wählen   [A/D] ändern   [E] bestätigen"
 	if G.can_simple_audio:
 		s += "\nKnackt der Ton? Dann \"Ton\" auf einfach stellen."
-	s += "\n\nWASD laufen · Maus/Wischen umsehen · Shift rennen · E/Tippen benutzen"
+	match G.ctrl:
+		"touch":
+			s += "\n\nlinks: Laufen · rechts wischen: Umsehen · Tippen oder E: Benutzen · »: Rennen"
+		"hybrid":
+			s += "\n\nWASD laufen · Shift rennen · E benutzen · Wischen: Umsehen · Tippen: Benutzen"
+		_:
+			s += "\n\nWASD laufen · Maus umsehen · Shift rennen · E oder Klick benutzen"
 	pause_lbl.text = s
 
 func toggle_pause() -> void:
@@ -224,6 +251,7 @@ func toggle_pause() -> void:
 	get_tree().paused = p
 	pause_box.visible = p
 	_pause_sel = 0
+	_wipe_armed = false
 	if p:
 		_release_touch()
 		_pause_text()
@@ -231,9 +259,13 @@ func toggle_pause() -> void:
 	else:
 		G.save_opts()
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_apply_ctrl()
 
 func _pause_adjust(d: float) -> void:
 	match _pause_rows()[_pause_sel]:
+		"ctrl":
+			var i := G.CTRL_MODES.find(G.ctrl)
+			G.set_ctrl(G.CTRL_MODES[(i + (1 if d > 0.0 else G.CTRL_MODES.size() - 1)) % G.CTRL_MODES.size()])
 		"sens":
 			G.mouse_sens = clamp(G.mouse_sens + d * 0.00022, 0.00022, 0.0066)
 		"vol":
@@ -243,9 +275,14 @@ func _pause_adjust(d: float) -> void:
 			_pause_confirm()
 
 func _pause_confirm() -> void:
-	match _pause_rows()[_pause_sel]:
+	var row: String = _pause_rows()[_pause_sel]
+	if row != "wipe":
+		_wipe_armed = false
+	match row:
 		"resume":
 			toggle_pause()
+		"ctrl":
+			_pause_adjust(1.0)
 		"full":
 			var w := get_window()
 			w.mode = Window.MODE_WINDOWED if w.mode != Window.MODE_WINDOWED else Window.MODE_EXCLUSIVE_FULLSCREEN
@@ -254,12 +291,32 @@ func _pause_confirm() -> void:
 			G.simple_audio = not G.simple_audio
 			G.save_opts()
 			JavaScriptBridge.eval("setTimeout(function(){location.reload()}, 300)")
+		"wipe":
+			if not _wipe_armed:
+				_wipe_armed = true
+			else:
+				_wipe_armed = false
+				_wipe()
 		"quit":
 			G.save_opts()
 			if G.web:
 				JavaScriptBridge.eval("location.reload()")
 			else:
 				get_tree().quit()
+
+# Alles Gespeicherte loeschen und zum Titel zurueck
+func _wipe() -> void:
+	G.wipe_data()
+	Sfx.set_volume(G.volume)
+	if G.web:
+		pause_lbl.text = "Daten gelöscht."
+		JavaScriptBridge.eval("setTimeout(function(){location.reload()}, 1500)")
+		return
+	get_tree().paused = false
+	pause_box.visible = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	G.loop_no = 0
+	G.director.title()
 
 # Pausemenue per Finger: Zeile antippen; bei Reglern links/rechts
 func _pause_touch(pos: Vector2) -> void:
@@ -275,25 +332,50 @@ func _pause_touch(pos: Vector2) -> void:
 			row = i
 	if row < 0:
 		return
+	if row != _pause_sel:
+		_wipe_armed = false
 	_pause_sel = row
-	if rows[row] == "sens" or rows[row] == "vol":
+	if rows[row] in ["sens", "vol", "ctrl"]:
 		_pause_adjust(-1.0 if pos.x < pause_lbl.global_position.x + pause_lbl.size.x * 0.5 else 1.0)
 	else:
 		_pause_confirm()
-	if get_tree().paused:
+	if get_tree().paused and pause_lbl.text != "Daten gelöscht.":
 		_pause_text()
 
-# --- Touch (iPad): wischen = umsehen, tippen = benutzen, Tasten E / F / Pause ---
+# --- Touch -------------------------------------------------------------------
+# "touch":  links Steuerknueppel, rechts wischen = umsehen, tippen = benutzen, Tasten E / F / Rennen / Pause
+# "hybrid": wischen = umsehen, tippen = benutzen, sonst Tastatur; nur die Pause-Taste am Bildschirm
+# "desktop": Beruehrungen steuern nichts; die Pause-Taste blendet sich bei Beruehrung kurz ein,
+#            damit man auch ohne Tastatur in die Einstellungen kommt
+
+const JOY_R := 78.0
 
 func _build_touch() -> void:
 	touch_box = Control.new()
 	touch_box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	touch_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	touch_box.visible = false
 	root.add_child(touch_box)
 	_tbtn["use"] = _touch_button("E", 1.0, 1.0, Rect2(-176, -196, 124, 124), 54)
 	_tbtn["reflex"] = _touch_button("F", 1.0, 1.0, Rect2(-150, -312, 84, 84), 40)
+	_tbtn["sprint"] = _touch_button("»", 1.0, 1.0, Rect2(-292, -150, 92, 92), 46)
 	_tbtn["pause"] = _touch_button("II", 0.0, 0.0, Rect2(26, 26, 66, 66), 30)
+	joy_base = _touch_button("", 0.0, 1.0, Rect2(70, -250, JOY_R * 2.0, JOY_R * 2.0), 10)
+	joy_knob = _touch_button("", 0.0, 0.0, Rect2(0, 0, 64, 64), 10)
+	joy_knob.add_theme_stylebox_override("panel", joy_knob.get_meta("down"))
+	joy_knob.visible = false
+	G.ctrl_changed.connect(_apply_ctrl)
+	_apply_ctrl()
+
+func _apply_ctrl() -> void:
+	_release_touch()
+	# im Pausemenue nur die Pause-Taste: die anderen laegen ueber dem Text
+	var t := G.ctrl == "touch" and not get_tree().paused
+	for k in ["use", "reflex", "sprint"]:
+		(_tbtn[k] as Control).visible = t
+	joy_base.visible = t
+	(_tbtn["pause"] as Control).visible = G.ctrl != "desktop" or _pause_peek > 0.0
+	if title_open:
+		_title_text()
 
 func _touch_button(text: String, ax: float, ay: float, r: Rect2, fs: int) -> Panel:
 	var b := Panel.new()
@@ -315,27 +397,37 @@ func _touch_button(text: String, ax: float, ay: float, r: Rect2, fs: int) -> Pan
 		sb.corner_detail = 12
 		b.set_meta(st, sb)
 	b.add_theme_stylebox_override("panel", b.get_meta("up"))
-	var l := _label(f_main, fs, Color(1, 1, 1, 0.6))
-	l.set_anchors_preset(Control.PRESET_FULL_RECT)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.text = text
-	b.add_child(l)
+	if text != "":
+		var l := _label(f_main, fs, Color(1, 1, 1, 0.6))
+		l.set_anchors_preset(Control.PRESET_FULL_RECT)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.text = text
+		b.add_child(l)
 	touch_box.add_child(b)
 	return b
 
 func _touch_hit(pos: Vector2) -> String:
 	for k in _tbtn:
-		if (_tbtn[k] as Control).get_global_rect().grow(16).has_point(pos):
+		var c: Control = _tbtn[k]
+		if c.visible and c.get_global_rect().grow(16).has_point(pos):
 			return k
 	return ""
 
-func _touch_btn(k: String, down: bool) -> void:
+func _btn_look(k: String, down: bool) -> void:
 	(_tbtn[k] as Panel).add_theme_stylebox_override("panel", _tbtn[k].get_meta("down" if down else "up"))
+
+func _touch_btn(k: String, down: bool) -> void:
+	if k != "sprint":
+		_btn_look(k, down)
 	match k:
 		"pause":
 			if down:
 				toggle_pause()
+		"sprint":
+			# Umschalter: bleibt an, bis man stehen bleibt oder die Luft ausgeht
+			if down and not get_tree().paused:
+				_set_sprint(not _sprint_on)
 		"use", "reflex":
 			if get_tree().paused:
 				return
@@ -345,20 +437,52 @@ func _touch_btn(k: String, down: bool) -> void:
 			else:
 				Input.action_release(k)
 
+func _set_sprint(on: bool) -> void:
+	_sprint_on = on
+	_btn_look("sprint", on)
+	if on:
+		Input.action_press("sprint")
+	else:
+		Input.action_release("sprint")
+
+func _joy_set(v: Vector2) -> void:
+	for a in [["left", -v.x], ["right", v.x], ["fwd", -v.y], ["back", v.y]]:
+		if a[1] > 0.14:
+			Input.action_press(a[0], min(1.0, float(a[1])))
+		elif _joy_held.has(a[0]):
+			Input.action_release(a[0])
+		if a[1] > 0.14:
+			_joy_held[a[0]] = true
+		else:
+			_joy_held.erase(a[0])
+
+func _joy_end() -> void:
+	_joy_i = -1
+	_joy_set(Vector2.ZERO)
+	joy_knob.visible = false
+	if _sprint_on:
+		_set_sprint(false)
+
 func _release_touch() -> void:
 	for i in _tclaim:
 		var k: String = _tclaim[i]
-		(_tbtn[k] as Panel).add_theme_stylebox_override("panel", _tbtn[k].get_meta("up"))
-		if k != "pause":
+		if k != "sprint":
+			_btn_look(k, false)
+		if k == "use" or k == "reflex":
 			Input.action_release(k)
 	_tclaim.clear()
 	_look_i = -1
+	if joy_knob:
+		_joy_end()
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
 		if not G.touch:
 			G.touch = true
-			touch_box.visible = true
+		if G.ctrl == "desktop" and e.pressed:
+			# Pause-Taste kurz einblenden
+			_pause_peek = 4.0
+			(_tbtn["pause"] as Control).visible = true
 		if e.pressed:
 			var k := _touch_hit(e.position)
 			if k != "":
@@ -366,7 +490,13 @@ func _input(e: InputEvent) -> void:
 				_touch_btn(k, true)
 			elif get_tree().paused:
 				_pause_touch(e.position)
-			elif _look_i < 0:
+			elif G.ctrl == "touch" and _joy_i < 0 and e.position.x < get_viewport().get_visible_rect().size.x * 0.42:
+				_joy_i = e.index
+				_joy_c = e.position
+				joy_knob.visible = true
+				joy_knob.global_position = e.position - joy_knob.size * 0.5
+				joy_base.global_position = e.position - joy_base.size * 0.5
+			elif G.ctrl != "desktop" and _look_i < 0:
 				_look_i = e.index
 				_look_t0 = Time.get_ticks_msec()
 				_look_move = 0.0
@@ -375,6 +505,8 @@ func _input(e: InputEvent) -> void:
 				var k2: String = _tclaim[e.index]
 				_tclaim.erase(e.index)
 				_touch_btn(k2, false)
+			elif e.index == _joy_i:
+				_joy_end()
 			elif e.index == _look_i:
 				_look_i = -1
 				# kurzes Antippen ohne Wischen = benutzen
@@ -382,7 +514,14 @@ func _input(e: InputEvent) -> void:
 					G.tap("use")
 		get_viewport().set_input_as_handled()
 	elif e is InputEventScreenDrag:
-		if e.index == _look_i:
+		if e.index == _joy_i:
+			var v: Vector2 = (e.position - _joy_c) / JOY_R
+			if v.length() > 1.0:
+				v = v.normalized()
+			joy_knob.global_position = _joy_c + v * JOY_R - joy_knob.size * 0.5
+			if not get_tree().paused:
+				_joy_set(v)
+		elif e.index == _look_i:
 			_look_move += e.relative.length()
 			if not get_tree().paused and G.player:
 				G.player.look_by(e.relative, G.mouse_sens * 1.5)
@@ -403,13 +542,15 @@ func _unhandled_input(e: InputEvent) -> void:
 	var n := _pause_rows().size()
 	if e.is_action_pressed("fwd"):
 		_pause_sel = (_pause_sel + n - 1) % n
+		_wipe_armed = false
 	elif e.is_action_pressed("back"):
 		_pause_sel = (_pause_sel + 1) % n
+		_wipe_armed = false
 	elif e.is_action_pressed("left") or e.is_action_pressed("right"):
 		_pause_adjust(-1.0 if e.is_action_pressed("left") else 1.0)
 	elif e.is_action_pressed("use") and not (e is InputEventMouseButton):
 		_pause_confirm()
-	if get_tree().paused:
+	if get_tree().paused and pause_lbl.text != "Daten gelöscht.":
 		_pause_text()
 
 # --- Untertitel -------------------------------------------------------------
@@ -502,7 +643,18 @@ func _process(_dt: float) -> void:
 	var txt := label
 	if txt == "" and _hint != "":
 		txt = _hint
+	if G.ctrl == "touch":
+		txt = txt.replace("[SHIFT]", "[»]")
 	prompt.text = txt
+	if _pause_peek > 0.0:
+		_pause_peek -= _dt
+		if _pause_peek <= 0.0 and G.ctrl == "desktop" and not get_tree().paused:
+			(_tbtn["pause"] as Control).visible = false
+	if _sprint_on and (p.stamina < 0.03 or get_tree().paused):
+		_set_sprint(false)
+	# Steuerknueppel ruht unten links, solange kein Finger darauf liegt
+	if joy_base.visible and _joy_i < 0:
+		joy_base.position = Vector2(70, touch_box.size.y - 250)
 	dot.visible = label != "" and not get_tree().paused
 	var hp: float = p.hold_progress()
 	bar_bg.visible = hp > 0.0

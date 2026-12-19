@@ -42,6 +42,15 @@ func _ready() -> void:
 				Input.action_press(c[1])
 				await get_tree().create_timer(0.12, true, false, true).timeout
 				Input.action_release(c[1])
+			"ctrl":
+				G.set_ctrl(c[1])
+				G.save_opts()
+			"wipe":
+				G.ui._wipe()
+			"opts":
+				print("OPTS ctrl=", G.ctrl, " datei=", FileAccess.file_exists(G.SAVE), " titel=", G.ui.title_open, " pause=", get_tree().paused, " ex=", snapped(G.player.exertion, 0.01), " fear=", snapped(G.player.fear, 0.01), " v=", snapped(G.player.hspeed, 0.01))
+			"free":
+				G.player.can_move = true
 			"call":
 				var a := []
 				for i in range(2, c.size()):
@@ -78,5 +87,14 @@ func _ready() -> void:
 				var fd := Vector3(float(c[1]), float(c[2]), float(c[3])) - cp
 				G.player.yaw = atan2(-fd.x, -fd.z)
 				G.player.pitch = atan2(fd.y, Vector2(fd.x, fd.z).length())
+			"npc":
+				# schaut eine Figur an und nennt ihre Lage: npc <id>
+				var nn: Node3D = G.director.npcs[c[1]]
+				var np: Vector3 = nn.global_position + Vector3(0, 1.0, 0)
+				var cp2: Vector3 = G.player.cam.global_position
+				var fd2 := np - cp2
+				G.player.yaw = atan2(-fd2.x, -fd2.z)
+				G.player.pitch = atan2(fd2.y, Vector2(fd2.x, fd2.z).length())
+				print("NPC ", c[1], " pos=", nn.global_position, " vis=", nn.visible, " dist=", snapped(fd2.length(), 0.1))
 			"quit":
 				get_tree().quit()

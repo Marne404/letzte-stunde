@@ -44,6 +44,14 @@ const pw = require('playwright');
         if (s.k === 'tap') { const [x, y] = xy(s.v); await p.touchscreen.tap(x, y); }
         if (s.k === 'tdown') { await touchEv('touchStart', [xy(s.v)]); }
         if (s.k === 'tup') { await touchEv('touchEnd', []); }
+        if (s.k === 'drag') {   // Finger aufsetzen, ziehen, halten (ms), loslassen: drag:x1,y1,x2,y2,ms
+          const [x1, y1, x2, y2, ms] = xy(s.v);
+          await touchEv('touchStart', [[x1, y1]]);
+          for (let i = 1; i <= 6; i++) { await touchEv('touchMove', [[x1 + (x2 - x1) * i / 6, y1 + (y2 - y1) * i / 6]]); await p.waitForTimeout(25); }
+          await p.waitForTimeout(ms);
+          await p.screenshot({ path: out + '_drag.png' });
+          await touchEv('touchEnd', []);
+        }
         if (s.k === 'swipe') {
           const [x1, y1, x2, y2] = xy(s.v);
           await touchEv('touchStart', [[x1, y1]]);

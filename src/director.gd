@@ -467,9 +467,16 @@ func _set_scene() -> void:
 				hide_npc(id)
 			w.set_cracks(2)
 	# Strasse: die Passantin, immer im selben Takt
-	var ps := place("passer", w.anchors["passerby_start"], 0.0, "Idle_Loop", 1)
+	var ps := place("passer", w.anchors["passerby_start"], -90.0, "Idle_Loop", 1)
+	ps.treadmill = false
 	ps.step_db = -4.0
 	ps.step_pitch = 1.1
+	if beat >= 10:
+		# Kollaps: sie laeuft auf der Stelle
+		ps.position = w.anchors["passerby_spot"]
+		ps.face(0.0)
+		ps.treadmill = true
+		ps.go([w.anchors["passerby_end"]], 1.18)
 	ps.visible = beat < 11
 	if beat >= 4 and beat < 10:
 		w.lights["bed_lamp"].light_energy = 0.9

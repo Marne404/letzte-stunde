@@ -158,10 +158,10 @@ func on_yard(tok: int) -> void:
 func on_street(tok: int) -> void:
 	if not ok(tok): return
 	var ps: NPC = d.npcs["passer"]
-	if ps.visible:
-		ps.go([w.anchors["passerby_end"]], 1.18)
 	var beat: int = d.beat
-	passer_glitch = 4.2 if beat >= 3 else 0.0
+	if ps.visible and not ps.treadmill:
+		ps.go([w.anchors["passerby_c1"], w.anchors["passerby_c2"], w.anchors["passerby_end"]], 1.18)
+	passer_glitch = 2.9 if beat >= 3 and beat < 10 else 0.0
 	if beat >= 3:
 		d.record_on = true
 		d.record_t = 2.0
@@ -285,13 +285,15 @@ func _process(dt: float) -> void:
 		return
 	if passer_glitch > 0.0:
 		var ps: NPC = d.npcs["passer"]
-		if ps.visible and ps.moving:
+		# erst auf dem geraden Stueck nach Norden: ein Haenger wie bei einer springenden Platte
+		if ps.visible and ps.moving and ps.path.size() == 1:
 			passer_glitch -= dt
 			if passer_glitch <= 0.0:
-				passer_glitch = 4.2
-				ps.global_position.z += 4.95      # springt exakt um das zurueck, was sie gelaufen ist
-				ps.glitch(0.6)
-				create_tween().tween_method(ps.glitch, 0.6, 0.0, 0.35)
+				passer_glitch = 2.9
+				ps.global_position.z += 0.72      # genau ein Schritt zurueck, derselbe Schritt noch einmal
+				ps.glitch(0.5)
+				create_tween().tween_method(ps.glitch, 0.5, 0.0, 0.3)
+				Sfx.at("stutter", ps.global_position + Vector3(0, 1.2, 0), -14.0, 1.0, 5.0)
 	if pound_on:
 		pound_t -= dt
 		if pound_t <= 0.0:

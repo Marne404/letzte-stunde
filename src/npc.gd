@@ -23,6 +23,7 @@ var target_yaw := 0.0
 var turn_rate := 6.0
 var glitch_mat: Array[ShaderMaterial] = []
 var freeze := false
+var treadmill := false       # laeuft, ohne voranzukommen
 
 static func make(parent: Node3D, file: String, skin := "", scale := 1.0, layers := 1) -> NPC:
 	var n := NPC.new()
@@ -126,7 +127,8 @@ func _physics_process(dt: float) -> void:
 				arrived.emit()
 		else:
 			var dir := d / dist
-			global_position += dir * step
+			if not treadmill:
+				global_position += dir * step
 			target_yaw = atan2(-dir.x, -dir.z)
 			play(anim_walk, 0.2, clamp(speed / walk_ref, 0.5, 2.2))
 			_dist += step

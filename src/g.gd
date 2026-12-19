@@ -4,7 +4,7 @@ extends Node
 signal flag_changed(name)
 
 const LOW_RES := Vector2i(480, 270)
-const SAVE := "user://stand.cfg"
+var SAVE := "user://stand.cfg"
 
 var main: Node
 var player
@@ -18,6 +18,12 @@ var flags := {}
 var test := false
 var web := OS.has_feature("web")
 var touch := false           # sobald ein Finger den Bildschirm beruehrt hat
+# Steuerung: "desktop" = Tastatur + Maus, "touch" = alles am Bildschirm,
+# "hybrid" = Tastatur wie am Desktop, Umsehen und Antippen am Bildschirm
+const CTRL_MODES := ["desktop", "touch", "hybrid"]
+const CTRL_NAMES := {"desktop": "Tastatur + Maus", "touch": "Touchscreen", "hybrid": "Tastatur + Touchscreen"}
+var ctrl := "desktop"
+signal ctrl_changed
 var simple_audio := false    # Browser ohne Threads: Ton ohne Effekte, falls es knackt
 var can_simple_audio := OS.has_feature("web") and not OS.has_feature("threads")
 var args := {}
@@ -39,12 +45,47 @@ func _ready() -> void:
 		# unsichtbares Testfenster: ohne VSync, sonst drosselt der Compositor auf 1 Bild/s
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		Engine.max_fps = 60
+		SAVE = "user://stand_test.cfg"      # Testlaeufe fassen den echten Spielstand nicht an
 	_setup_input()
+	load_opts()
+
+func default_ctrl() -> String:
+	# im Browser auf Geraeten mit Touchscreen als Hauptbedienung: Touch-Steuerung
+	# die Startseite sagt, womit gestartet wurde (Finger, Tastatur am Touch-Geraet, Maus)
+	if str(args.get("ctrldef", "")) in CTRL_MODES:
+		return args["ctrldef"]
+	if web:
+		var r = JavaScriptBridge.eval("((navigator.maxTouchPoints > 0) && (matchMedia('(pointer: coarse)').matches || /iPad|iPhone|iPod|Android/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))) ? 1 : 0", true)
+		if r != null and int(r) == 1:
+			return "touch"
+	return "desktop"
+
+func load_opts() -> void:
+	mouse_sens = 0.0022
+	volume = 1.0
+	simple_audio = false
+	ctrl = default_ctrl()
 	var cf := ConfigFile.new()
 	if cf.load(SAVE) == OK:
 		mouse_sens = cf.get_value("opt", "sens", mouse_sens)
 		volume = cf.get_value("opt", "vol", volume)
 		simple_audio = can_simple_audio and bool(cf.get_value("opt", "simple_audio", false))
+		var c := str(cf.get_value("opt", "ctrl", ctrl))
+		if c in CTRL_MODES:
+			ctrl = c
+
+func set_ctrl(c: String) -> void:
+	if c in CTRL_MODES and c != ctrl:
+		ctrl = c
+		ctrl_changed.emit()
+
+# Loescht alles Gespeicherte: Spielstand und Einstellungen.
+func wipe_data() -> void:
+	# Datei wirklich entfernen: eine nur geleerte Datei uebernimmt der Browser-Speicher nicht
+	if FileAccess.file_exists(SAVE):
+		DirAccess.remove_absolute(SAVE)
+	load_opts()
+	ctrl_changed.emit()
 
 # Tastendruecke als Ereignis zaehlen: ein sehr kurzer Druck (oder ein langsames Bild)
 # geht sonst zwischen zwei Abfragen verloren.
@@ -71,6 +112,7 @@ func save_opts() -> void:
 	cf.set_value("opt", "sens", mouse_sens)
 	cf.set_value("opt", "vol", volume)
 	cf.set_value("opt", "simple_audio", simple_audio)
+	cf.set_value("opt", "ctrl", ctrl)
 	cf.save(SAVE)
 
 func set_flag(n: String, v = true) -> void:

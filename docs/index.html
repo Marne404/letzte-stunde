@@ -41,7 +41,7 @@ body { color: #d9d4c7; background: #000; overflow: hidden; touch-action: none; -
 	<p class="keys"><a id="cred" href="credits.html">Credits &amp; Lizenzen</a></p>
 </div>
 <script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":30322972,"index.wasm":38820072},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":30329868,"index.wasm":38820072},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 const NT_WASM_SIZE = 39514754;
 (function () {
 	const gate = document.getElementById('gate');
@@ -54,7 +54,7 @@ const NT_WASM_SIZE = 39514754;
 	const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 	const touch = ios || (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches);
 	const startText = touch ? 'Tippen zum Starten' : 'Klicken zum Starten';
-	if (touch) { keys.textContent = 'Wischen umsehen · Tippen benutzen · Tastatur: WASD laufen, Shift rennen, E, F'; }
+	if (touch) { keys.textContent = 'Tippen: Touch-Steuerung · Enter-Taste: Tastatur + Touchscreen · später umstellbar in den Einstellungen (II oben links)'; }
 	function fail(e) {
 		console.error(e);
 		go.textContent = 'Das Spiel kann hier nicht starten.';
@@ -130,11 +130,19 @@ const NT_WASM_SIZE = 39514754;
 		const pack = cfg.mainPack || (exe + '.pck');
 		let ready = false;
 		let started = false;
+		let byTouch = false;
+		let byKey = false;
+		gate.addEventListener('pointerdown', (e) => { byTouch = e.pointerType === 'touch'; });
+		gate.addEventListener('touchstart', () => { byTouch = true; }, { passive: true });
 		function start() {
 			if (!ready || started) { return; }
 			started = true;
 			go.textContent = 'Startet …';
 			go.classList.remove('ready');
+			// Vorgabe fuer die Steuerung: Finger -> Touch, Tastatur am Touch-Geraet -> Tastatur + Touchscreen
+			const def = byTouch ? 'touch' : (touch ? (byKey ? 'hybrid' : 'touch') : 'desktop');
+			if (!extra.length) { extra.push('--'); }
+			extra.push('--ctrldef=' + def);
 			engine.start({ args: ['--main-pack', pack].concat(cfg.args || [], extra) }).then(() => {
 				gate.remove();
 				document.getElementById('canvas').focus();
@@ -149,7 +157,7 @@ const NT_WASM_SIZE = 39514754;
 		}, fail);
 		document.getElementById('cred').addEventListener('click', (e) => { e.stopPropagation(); });
 		gate.addEventListener('click', start);
-		window.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'e') { start(); } });
+		window.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'e') { byKey = !started; start(); } });
 	}
 }());
 </script>

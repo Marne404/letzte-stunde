@@ -276,7 +276,7 @@ func _physics_process(dt: float) -> void:
 		exertion = min(1.0, exertion + dt / 7.0)
 	else:
 		stamina = min(1.0, stamina + dt / 9.0)
-		exertion = max(0.0, exertion - dt / 14.0)
+		exertion = max(0.0, exertion - dt / 8.0)
 
 	# Schrittzyklus
 	var run_f: float = clamp((hspeed - WALK) / (SPRINT - WALK), 0.0, 1.0)
@@ -317,9 +317,13 @@ func _physics_process(dt: float) -> void:
 		strafe = (Basis(Vector3.UP, cam_yaw).x).dot(Vector3(velocity.x, 0, velocity.z)) / SPRINT
 
 	var move_f: float = clamp(hspeed / WALK, 0.0, 1.0)
-	var amp: float = 0.22 + move_f * 0.35 + run_f * 1.0 + fear * 0.9 + exertion * 0.4 + shake * 3.0
-	var nx := _noise.get_noise_2d(_t * (1.0 + fear * 2.0 + shake * 6.0), 0.0)
-	var ny := _noise.get_noise_2d(0.0, _t * (1.0 + fear * 2.0 + shake * 6.0) + 40.0)
+	# Sprint-Wackeln haengt nur am Tempo und klingt sofort ab; Erschoepfung und Angst
+	# zeigen sich fast nur noch im Atem, nicht mehr als Dauerzittern der Kamera.
+	# Angst zaehlt quadratisch: volle Wirkung in den Schreckmomenten, kaum Grundzittern unterwegs.
+	var f2: float = fear * fear
+	var amp: float = 0.22 + move_f * 0.35 + run_f * 1.0 + f2 * 0.9 + exertion * 0.08 + shake * 3.0
+	var nx := _noise.get_noise_2d(_t * (1.0 + f2 * 2.0 + shake * 6.0), 0.0)
+	var ny := _noise.get_noise_2d(0.0, _t * (1.0 + f2 * 2.0 + shake * 6.0) + 40.0)
 	var nz := _noise.get_noise_2d(_t * 0.7 + 90.0, _t * 0.4)
 	var breath_rate: float = lerp(1.5, 5.2, max(exertion, fear * 0.8))
 	var br := sin(_t * breath_rate)
@@ -327,10 +331,10 @@ func _physics_process(dt: float) -> void:
 
 	rotation.y = 0.0
 	rig.position = Vector3(0, eye, 0) + extra_pos
-	rig.position.y += _bob + br * 0.005 * (1.0 + exertion * 4.0)
+	rig.position.y += _bob + br * 0.005 * (1.0 + exertion * 1.5)
 	rig.rotation = Vector3.ZERO
 	var ry := cam_yaw + deg_to_rad(ny * amp * 0.8 + _kick.y + extra_rot.y)
-	var rp := cam_pitch + deg_to_rad(nx * amp * 0.7 + _kick.x + extra_rot.x + br * 0.25 * (1.0 + exertion * 3.0))
+	var rp := cam_pitch + deg_to_rad(nx * amp * 0.7 + _kick.x + extra_rot.x + br * 0.25 * (1.0 + exertion * 1.2))
 	var rr := _lean - strafe * 0.05 + deg_to_rad(nz * amp * 0.6 + _kick.z + extra_rot.z + sway * (0.5 + run_f * 1.4) * move_f)
 	cam.transform = Transform3D(Basis.from_euler(Vector3(rp, ry, rr), EULER_ORDER_YXZ), Vector3(sway * 0.022 * move_f * (1.0 + run_f), 0, 0).rotated(Vector3.UP, cam_yaw))
 

@@ -695,5 +695,10 @@ func _street_props() -> void:
 	s.plate(Vector3(-37.17, 2.2, 53.98), "nz", 0.55, 0.3, "t:sign_dead")
 	s.commit()
 	anchors["dog"] = Vector3(-70.0, 0.5, 30.0)
-	anchors["passerby_start"] = Vector3(-45.0, 0.08, 40.0)
-	anchors["passerby_end"] = Vector3(-45.0, 0.08, -38.0)
+	# Passantin: wartet verdeckt hinter dem Eckhaus, kommt um die Ecke und geht auf der
+	# Bordsteinseite des Gehwegs nach Norden - an Schild, Hydrant und Muelltonnen vorbei.
+	anchors["passerby_start"] = Vector3(-53.5, 0.08, 44.4)
+	anchors["passerby_c1"] = Vector3(-46.3, 0.08, 44.2)
+	anchors["passerby_c2"] = Vector3(-44.5, 0.08, 42.3)
+	anchors["passerby_spot"] = Vector3(-44.5, 0.08, 31.0)
+	anchors["passerby_end"] = Vector3(-44.5, 0.08, -38.0)

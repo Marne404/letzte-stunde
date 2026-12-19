@@ -4,7 +4,7 @@ Ein kurzes First-Person-Horrorspiel im PSX-Look mit Bodycam-Kamera. Der Schultag
 
 **Im Browser spielen:** https://marne404.github.io/letzte-stunde/
 
-Kopfhörer aufsetzen, Licht aus. Gespielt wird mit Tastatur und Maus in einem Desktop-Browser (Chrome, Edge oder Firefox) oder auf dem iPad mit Tastatur und Touch.
+Kopfhörer aufsetzen, Licht aus. Gespielt wird mit Tastatur und Maus in einem Desktop-Browser (Chrome, Edge oder Firefox) oder auf dem iPad – rein per Touch oder mit Tastatur und Touch.
 
 | Taste | Aktion |
 | --- | --- |
@@ -15,7 +15,17 @@ Kopfhörer aufsetzen, Licht aus. Gespielt wird mit Tastatur und Maus in einem De
 | F | zweite Auswahl |
 | Esc | Pause, Einstellungen |
 
-Auf dem iPad: wischen = umsehen, kurz tippen = benutzen. Für „halten“ gibt es die Taste **E** auf dem Bildschirm, dazu **F** und Pause (oben links). Laufen und Rennen gehen über die Tastatur. Das Pausemenü lässt sich antippen; knackt der Ton, dort „Ton“ auf „einfach“ stellen.
+### Drei Steuerungen
+
+Umschaltbar im Pausemenü unter „Steuerung“ (Esc oder die Taste **II** oben links):
+
+- **Tastatur + Maus** – wie in der Tabelle oben, ohne Bildschirmtasten.
+- **Touchscreen** – alles am Bildschirm: links der Steuerknüppel zum Laufen, rechts wischen zum Umsehen, kurz tippen oder **E** zum Benutzen (E gedrückt halten für „halten“), **F**, **»** schaltet das Rennen ein und aus.
+- **Tastatur + Touchscreen** – die Tastatur bleibt wie am Desktop, umgesehen wird durch Wischen, kurz tippen = benutzen.
+
+Beim ersten Start wählt das Spiel selbst: Tippen auf einem Touch-Gerät startet mit „Touchscreen“, die Enter-Taste dort mit „Tastatur + Touchscreen“, am Desktop „Tastatur + Maus“. Das Pausemenü lässt sich antippen; knackt der Ton, dort „Ton“ auf „einfach“ stellen.
+
+„Daten löschen“ im Pausemenü entfernt Spielstand und Einstellungen (zweimal bestätigen).
 
 Der Spielstand wird pro Schleife im Browser gespeichert. Sprache: Deutsch.
 
