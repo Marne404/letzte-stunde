@@ -34,6 +34,18 @@ func _ready() -> void:
 			"env":
 				G.main.zone_lock = c[1]
 				G.main.set_env(c[1], 0.0)
+			"mouse":
+				# echtes Mausereignis durch die ganze Eingabekette: mouse dx dy
+				# (rechte Taste gehalten, weil Testlaeufe die Maus nicht fangen)
+				var mm := InputEventMouseMotion.new()
+				mm.position = Vector2(get_window().size) * 0.5
+				mm.global_position = mm.position
+				mm.relative = Vector2(float(c[1]), float(c[2]))
+				mm.screen_relative = mm.relative
+				mm.button_mask = MOUSE_BUTTON_MASK_RIGHT
+				Input.parse_input_event(mm)
+				await get_tree().process_frame
+				await get_tree().process_frame
 			"press":
 				Input.action_press(c[1])
 			"release":

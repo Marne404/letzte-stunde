@@ -192,12 +192,8 @@ func facing_to(target: Vector3) -> float:
 func set_yaw_deg(d: float) -> void:
 	yaw = deg_to_rad(d)
 
-func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventMouseMotion and can_look:
-		# ohne gefangene Maus (z. B. iPad-Trackpad): mit gedrueckter rechter Taste umsehen
-		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or (e.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0:
-			look_by(e.relative, G.mouse_sens)
-
+# Wird von der UI gerufen (Maus und Wischen): die Figur steckt in einem SubViewport,
+# dorthin leitet Godot keine Eingabe-Ereignisse weiter.
 func look_by(rel: Vector2, sens: float) -> void:
 	if not can_look:
 		return

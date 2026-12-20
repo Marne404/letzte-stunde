@@ -535,6 +535,12 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventMouseMotion:
+		# ohne gefangene Maus (z. B. iPad-Trackpad): mit gedrueckter rechter Taste umsehen
+		if not get_tree().paused and G.player and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or (e.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0):
+			# screen_relative: gleiche Empfindlichkeit bei jeder Fenstergroesse
+			G.player.look_by(e.screen_relative, G.mouse_sens)
+		return
 	if e.is_action_pressed("pause"):
 		toggle_pause()
 		get_viewport().set_input_as_handled()

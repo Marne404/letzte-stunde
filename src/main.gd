@@ -188,6 +188,7 @@ func _pipeline() -> void:
 	var bg := ColorRect.new()
 	bg.color = Color.BLACK
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE      # sonst schluckt der Hintergrund jede Mausbewegung
 	add_child(bg)
 	var arc := AspectRatioContainer.new()
 	arc.ratio = float(low.x) / low.y
