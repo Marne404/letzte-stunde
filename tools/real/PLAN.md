@@ -1,5 +1,5 @@
 # Realistische Grafik: Stand und Fahrplan
-(Stand 22.12.2026, 02:45. Ziel: Bodycam-Niveau in der ganzen Geschichte, umschaltbar im Pausemenue unter "Grafik". Veroeffentlichen ist erlaubt, wenn getestet.)
+(Ziel: Bodycam-Niveau in der ganzen Geschichte, umschaltbar im Pausemenue unter "Grafik". Veroeffentlichen ist erlaubt, wenn getestet.)
 
 ## Ablauf
 - Backen: `tools/real/queue.sh fast zone ...` (Probe) oder `tools/real/queue.sh "" zone ...` (Endfassung). Zonen: outside, class, hall, house_in, doors, mem_s, mem_w, hallmem, void, rocket, bits
@@ -8,14 +8,18 @@
 - queue.sh NIE aendern, waehrend es laeuft. Nie zwei Backlaeufe gleichzeitig (Speicher).
 - Figuren people.py + people_tex.py, Haende hands.py, Fotos photos.py -> signs.py
 
-## Fertig
-Klasse, Stadt, Spielplatz (Sommer/Herbst), Figuren, Haende, Tueren, Menue-Option, Lader fuer den Browser (main.gd choose_gfx/_fetch_real), Paketbauer pack.py (noch nie gelaufen), Credits, README
+## Fertig (22.12.2026, veroeffentlicht mit a9ad851)
+Alle Schauplaetze, Figuren, Haende, Spiegel, Menue-Option, Browser-Pakete. Live getestet in Chromium (56-60 Bilder/s) und mit dem Tablet-Paket in der iPad-Nachbildung.
 
-## Offen (Stand 03:40)
-- Endfassung aller Zonen ist gebacken und importiert (03:36), aber noch NICHT im Spiel angesehen.
-1. Alle Schauplaetze ansehen (Rakete: neue Wandfarbe + Gehirne; Haus: Couchtisch, Gemaelde, Teppich; Flur: Wandspalt; Stadt: Einfahrten)
-2. `tools/.venv/bin/python tools/real/pack.py` (d + m, schreibt nach docs/), Ziel d+g unter 150 MB; dann `tools/build_web.sh`
-3. Browsertest: `SERVE_ROOT=... tools/serve.py 8391`, `tools/webtest.js` mit NODE_PATH/PW_EXE/ANGLE=gl-egl LIVE=1 (Probe in dl/real/pack/docs_probe lief: Laden, Umschalten, Weiterspielen ok). Noch offen: Bilder je Sekunde, DEVICE=ipad (ETC2-Paket "m")
-4. Einen ganzen Durchlauf der Geschichte im realistischen Modus spielen (beat/scene), Enden, Abspann, Fotos
-5. Commit + Push auf main, Live-Seite pruefen, Gedaechtnisnotiz letzte-stunde-project.md, Zeitplan loeschen
-PSX nach dem Umschalten ist gegen die alte Fassung verglichen: gleich.
+## Bei Aenderungen
+1. Zone backen, used.py, materials_gen.py, Import (siehe Ablauf), im Spiel ansehen
+2. `tools/.venv/bin/python tools/real/pack.py`, dann `tools/build_web.sh`, Browsertest, Commit + Push. Jedes neue Paket vergroessert das Repo um bis zu 165 MB, also selten.
+
+## Fallen
+- Architektur-Netze heissen nach dem Export `<zone>__N`; real.gd vergleicht ohne das `__N`, sonst fehlt die Lichtkarte
+- Durchsichtige Karten (Laub, Gras) brauchen bake_mode(), sonst bekommen ihre Ecken kein Licht
+- export_keep() muss die Materialien zurueckgeben, sonst werfen Karten in spaeteren Zonen volle Schatten
+
+## Ungeprueft / Ideen
+- echtes iPad (Tempo, Speicher); ein ununterbrochener Durchlauf der Geschichte
+- in der Kollaps-Schleife sieht man unter verschobenen Zetteln schwarze Flecken; zwei Strassenflicken ueberlappen sich im Birkenweg
