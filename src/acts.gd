@@ -55,7 +55,7 @@ func say(text: String, who := "") -> void:
 	await G.ui.line(text, who)
 
 func show_paper(tex: String, tok: int, wait_key := true) -> void:
-	note_rect.texture = Mats.tex(tex)
+	note_rect.texture = Real.art(tex) if Real.on else Mats.tex(tex)
 	Sfx.play("paper", -6.0, 1.0, "Self")
 	create_tween().tween_property(note_rect, "modulate:a", 1.0, 0.4)
 	if wait_key:
@@ -299,7 +299,9 @@ func _process(dt: float) -> void:
 		if pound_t <= 0.0:
 			pound_t = pound_rate * G.rng.randf_range(0.75, 1.2)
 			_pound()
-	if mirror_on:
+	if Real.on:
+		_mirror_real()
+	elif mirror_on:
 		_mirror_cam()
 	if swing_ride > 0.0:
 		var a := sin(_t * 2.2) * 0.3 * swing_ride
@@ -346,6 +348,7 @@ func bed(on: bool) -> void:
 		var z := 31.5 if i == 0 else 32.4
 		var len: float = 1.72 if i == 0 else 1.6
 		n.transform = Transform3D(lie, Vector3(-98.6 - len, F + 0.6, z))
+		n.set_sink(Vector3(-99.02, F + 0.46, 1.0), Vector3(0, 0, 0.03))
 		i += 1
 
 func house(tok: int) -> void:
@@ -529,6 +532,57 @@ func _mirror_cam() -> void:
 	bl.position = b + Vector3(l.x + 0.9, 1.7, -l.z + 1.1)
 	bl.light_energy = 2.6
 	bl.omni_range = 4.0
+
+# Realistische Fassung: echter Spiegel. Die zweite Kamera steht gespiegelt hinter der Wand, ihre Bildebene ist die
+# Spiegelflaeche; Thomas (oder John) steht unsichtbar fuer die Hauptkamera genau dort, wo der Spieler steht.
+var _mir := false
+
+func mirror_gfx(v: bool) -> void:
+	var vp: SubViewport = w.nodes["mirror_vp"]
+	var cam: Camera3D = w.nodes["mirror_cam"]
+	var mat: ShaderMaterial = w.nodes["mirror_mat"]
+	vp.size = Vector2i(400, 560) if v else Vector2i(150, 210)
+	vp.msaa_3d = Viewport.MSAA_2X if v else Viewport.MSAA_DISABLED
+	cam.projection = Camera3D.PROJECTION_FRUSTUM if v else Camera3D.PROJECTION_PERSPECTIVE
+	cam.cull_mask = (1 | 2 | WorldSets.L_BOOTH | Real.LAYER) if v else WorldSets.L_BOOTH
+	mat.shader = load("res://shaders/real/mirror.gdshader") if v else preload("res://shaders/mirror.gdshader")
+	mat.set_shader_parameter("view", vp.get_texture())
+	G.player.cam.cull_mask = 0xFFFFF & ~WorldSets.L_BOOTH if v else 0xFFFFF
+	_mir = false
+	if not v:
+		cam.near = 0.1
+		cam.far = 30.0
+	if not mirror_on:
+		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+func _mirror_real() -> void:
+	var mp: Vector3 = w.anchors["mirror"]
+	var eye: Vector3 = G.player.cam.global_position
+	var near_m: bool = eye.x > -103.4 and eye.x < -98.0 and eye.z > mp.z + 0.05 and eye.z < 33.4 and absf(eye.y - mp.y) < 3.0
+	var vp: SubViewport = w.nodes["mirror_vp"]
+	if near_m != _mir:
+		_mir = near_m
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if near_m else SubViewport.UPDATE_DISABLED
+	if not near_m:
+		return
+	var cam: Camera3D = w.nodes["mirror_cam"]
+	if cam.projection != Camera3D.PROJECTION_FRUSTUM:
+		mirror_gfx(true)
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		_mir = true
+	var dz: float = max(0.12, eye.z - mp.z)
+	cam.global_transform = Transform3D(Basis(Vector3.UP, PI), Vector3(eye.x, eye.y, mp.z - dz))
+	cam.set_frustum(1.4, Vector2(eye.x - mp.x, mp.y - eye.y), dz + 0.012, 14.0)
+	var bl: OmniLight3D = w.lights["booth"]
+	bl.light_energy = 0.0
+	if mirror_on:
+		for id in ["m_thomas", "m_john"]:
+			var n: NPC = d.npcs[id]
+			n.global_position = Vector3(eye.x, F, eye.z)
+			n.face_point(Vector3(mp.x, F, mp.z), true)
+		bl.global_position = Vector3(eye.x + 0.75, F + 1.75, eye.z - min(1.1, dz * 0.8))
+		bl.light_energy = 1.3
+		bl.omni_range = 3.5
 
 func _mirror_morph(tok: int) -> void:
 	var mat: ShaderMaterial = w.nodes["mirror_mat"]
@@ -744,6 +798,13 @@ func _autumn(on: bool) -> void:
 		G.main.env_override("hor", Color(0.58, 0.58, 0.6))
 		G.main.env_override("grade", Color(0.94, 0.97, 1.04))
 		G.main.env_override("key", 0.3)
+		G.main.env_override("r_sky", "kloofendal_overcast_puresky")
+		G.main.env_override("r_mul", Color(0.9, 0.9, 0.9))
+		G.main.env_override("r_grade", Color(0.985, 0.99, 1.0))
+		G.main.env_override("r_desat", 0.42)
+		G.main.env_override("r_key", 0.33)
+		G.main.env_override("r_fog", Color(0.42, 0.44, 0.47))
+		G.main.env_override("r_fog_b", 110.0)
 		G.main._env_rate = 30.0
 
 func _ask_john(tok: int) -> void:
@@ -925,7 +986,7 @@ func john_walk(tok: int) -> void:
 	d.busy = true
 	await G.wait(2.0)
 	if not ok(tok): return
-	d.think("Da vorne. Blaue Weste. Das ist —")
+	d.think("Da vorne. %s. Das ist —" % ("Blauer Pullover" if Real.on else "Blaue Weste"))
 	await j.arrived
 	if not ok(tok): return
 	# warten, bis man nah genug ist, um es zu sehen

@@ -13,6 +13,59 @@ var _surf := {}
 var _bodies := {}
 var shade := Color.WHITE
 
+# Aufzeichnung der Welt fuer die realistische Fassung (tools/real): nur mit --record aktiv.
+# Jedes Rechteck traegt die Nummer des Bauteils (desk, window, house, ...), zu dem es gehoert.
+static var rec = null            # null oder {"quads": [], "tris": [], "props": [], "lights": [], "marks": []}
+static var _mark: Array = []
+
+static func rec_start() -> void:
+	rec = {"quads": [], "tris": [], "props": [], "lights": [], "glows": [], "marks": []}
+
+static func mark(kind: String, data := {}, frame := Transform3D.IDENTITY) -> void:
+	if rec == null:
+		return
+	rec.marks.append({"kind": kind, "data": data, "xf": rec_xf(frame), "up": _mark.back() if not _mark.is_empty() else -1})
+	_mark.append(rec.marks.size() - 1)
+
+static func unmark() -> void:
+	if rec != null:
+		_mark.pop_back()
+
+static func rec_tag() -> int:
+	return _mark.back() if not _mark.is_empty() else -1
+
+static func rec_v(v: Vector3) -> Array:
+	return [snappedf(v.x, 0.0001), snappedf(v.y, 0.0001), snappedf(v.z, 0.0001)]
+
+static func rec_c(c: Color) -> Array:
+	return [snappedf(c.r, 0.001), snappedf(c.g, 0.001), snappedf(c.b, 0.001)]
+
+static func rec_xf(t: Transform3D) -> Array:
+	return [rec_v(t.basis.x), rec_v(t.basis.y), rec_v(t.basis.z), rec_v(t.origin)]
+
+# Schreibt die Aufzeichnung als JSON (tools/real/record.sh).
+static func rec_save(path: String) -> void:
+	var groups := {}
+	for k in ["quads", "tris"]:
+		for q in rec[k]:
+			var g: Node3D = q.g
+			var id := str(g.get_instance_id())
+			if not groups.has(id):
+				groups[id] = {"name": String(g.name), "parent": String(g.get_parent().name), "xf": rec_xf(g.global_transform)}
+			q.g = id
+	for q in rec.props:
+		q["xf"] = rec_xf(q.node.global_transform)
+		q["parent"] = String(q.node.get_parent().name)
+		q.erase("node")
+	for q in rec.lights:
+		q["p"] = rec_v(q.node.global_position)
+		q.erase("node")
+	rec["groups"] = groups
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(rec))
+	f.close()
+	rec = null
+
 func _init(parent: Node3D, name := "geo", render_layers := 1) -> void:
 	root = Node3D.new()
 	root.name = name
@@ -40,6 +93,9 @@ func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, mat: String, uvr = nul
 	var h := (d - a).length()
 	var nu: int = max(1, ceili(w / tess))
 	var nv: int = max(1, ceili(h / tess))
+	if rec != null:
+		rec.quads.append({"p": [rec_v(a), rec_v(b), rec_v(c), rec_v(d)], "m": mat, "uv": null if uvr == null else [uvr.position.x, uvr.position.y, uvr.size.x, uvr.size.y],
+			"c": rec_c(col), "l": layers, "g": root, "t": rec_tag()})
 	var s := _sf(mat, (a + c) * 0.5)
 	var ms := Mats.size(mat)
 	var ua := (b - a).normalized()
@@ -73,6 +129,8 @@ func tri(a: Vector3, b: Vector3, c: Vector3, mat: String, col := Color.WHITE) ->
 	# a, b, c gegen den Uhrzeigersinn von vorn gesehen
 	a = xf * (a + origin); b = xf * (b + origin); c = xf * (c + origin)
 	var n := (b - a).cross(c - a).normalized()
+	if rec != null:
+		rec.tris.append({"p": [rec_v(a), rec_v(b), rec_v(c)], "m": mat, "c": rec_c(col), "l": layers, "g": root, "t": rec_tag()})
 	var s := _sf(mat, (a + b + c) / 3.0)
 	var ms := Mats.size(mat)
 	var ua := (b - a).normalized()
@@ -307,6 +365,8 @@ func commit() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.name = key.replace("|", "_").replace(":", "_")
 		root.add_child(mi)
+		if Real.building:
+			Real.psx_meshes.append([mi, String(root.name), mname])
 	_surf.clear()
 
 # Einzelnes bewegliches Objekt: eigener Build auf eigenem Node

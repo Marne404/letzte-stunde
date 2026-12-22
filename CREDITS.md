@@ -37,7 +37,8 @@
 - **A Suspicious Car for Your Projects** – MoiDev – <https://moidev.itch.io/a-suspicious-car-for-your-projects>
 - **Retro Tree Pack** – Pizza Doggy – <https://pizzadoggy.itch.io/retro-tree-pack>
 - **Impact Sounds, RPG Audio** – Kenney (CC0) – <https://kenney.nl/assets>
-- **Texturen** – Poly Haven (CC0) – <https://polyhaven.com>
+- **Texturen, 3D-Modelle und Himmel (realistische Grafik)** – Poly Haven (CC0) – <https://polyhaven.com>
+- **Microsoft Rocketbox Avatar Library (Figuren der realistischen Grafik; MIT-Lizenz, Copyright (c) 2020 Microsoft)** – Microsoft Corporation – <https://github.com/microsoft/Microsoft-Rocketbox>
 
 ## Schriften
 

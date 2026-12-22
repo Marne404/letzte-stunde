@@ -40,7 +40,16 @@ var flag_bed := false
 func _ready() -> void:
 	w = World.new()
 	w.name = "City"
+	if G.args.has("record"):
+		Build.rec_start()
+	Real.building = true
 	G.world.add_child(w)
+	Real.building = false
+	Real.world = w
+	if G.args.has("record"):
+		Build.rec_save(G.args["record"])
+		get_tree().quit()
+		return
 	var as_script: Script = load("res://src/acts.gd")
 	acts = as_script.new()
 	acts.name = "Acts"
@@ -82,9 +91,12 @@ func _test_scene(n: String) -> void:
 
 func _npc(id: String, file: String, skin := "", scale := 1.0, layers := 1) -> NPC:
 	var n := NPC.make(w, file, skin, scale, layers)
+	n.id = id
 	n.visible = false
 	n.position = Vector3(0, -40, 0)
 	npcs[id] = n
+	if Real.on:
+		n.on_real(true)
 	return n
 
 func _cast() -> void:
@@ -226,7 +238,7 @@ func look_at_point(p: Vector3, strength := 4.0, time := 1.2) -> void:
 	G.player.assist_target = null
 
 func board(n: String) -> void:
-	Mats.mat("board_dyn").set_shader_parameter("tex", Mats.tex(n))
+	Mats.set_board(n)
 
 func save() -> void:
 	if G.test:

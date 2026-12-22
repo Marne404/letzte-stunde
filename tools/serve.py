@@ -2,7 +2,7 @@
 """Lokaler Testserver wie GitHub Pages: tools/serve.py [port]  ->  http://localhost:<port>/letzte-stunde/
    (ohne COOP/COEP-Header, damit der Service-Worker-Weg wie auf Pages geprueft wird)"""
 import sys, os, http.server, functools
-ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs")
+ROOT = os.environ.get("SERVE_ROOT") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs")
 class H(http.server.SimpleHTTPRequestHandler):
     def translate_path(self, path):
         p = path.split("?")[0].split("#")[0]

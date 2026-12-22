@@ -32,7 +32,8 @@ PACKS = [
     ("A Suspicious Car for Your Projects", "MoiDev", "moidev.itch.io/a-suspicious-car-for-your-projects"),
     ("Retro Tree Pack", "Pizza Doggy", "pizzadoggy.itch.io/retro-tree-pack"),
     ("Impact Sounds, RPG Audio", "Kenney (CC0)", "kenney.nl/assets"),
-    ("Texturen", "Poly Haven (CC0)", "polyhaven.com"),
+    ("Texturen, 3D-Modelle und Himmel (realistische Grafik)", "Poly Haven (CC0)", "polyhaven.com"),
+    ("Microsoft Rocketbox Avatar Library (Figuren der realistischen Grafik; MIT-Lizenz, Copyright (c) 2020 Microsoft)", "Microsoft Corporation", "github.com/microsoft/Microsoft-Rocketbox"),
 ]
 FONTS = "Old Standard TT, Permanent Marker, Reenie Beanie, Schoolbell, Share Tech Mono, Silkscreen, Special Elite, VT323 (Google Fonts, OFL bzw. Apache 2.0)"
 LIC = {"zero 1.0": "CC0 1.0", "by 4.0": "CC BY 4.0", "by 3.0": "CC BY 3.0", "by-nc 4.0": "CC BY-NC 4.0"}

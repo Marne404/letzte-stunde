@@ -3,17 +3,19 @@
 const pw = require('playwright');
 (async () => {
   const [url, out, secs = '25', eng = 'chromium'] = process.argv.slice(2);
-  const opts = eng === 'chromium' ? { executablePath: process.env.PW_EXE, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--use-angle=gl', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] } : {};
+  const opts = eng === 'chromium' ? { executablePath: process.env.PW_EXE, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=' + (process.env.ANGLE || 'gl'), '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] } : {};
   const b = await pw[eng].launch(opts);
   // DEVICE=ipad: wie ein iPad im Querformat (Touch, iPad-Kennung) -> Seite waehlt die Variante ohne Threads
   const ctxOpts = process.env.DEVICE === 'ipad' ? Object.assign({}, pw.devices['iPad Pro 11 landscape']) : { viewport: { width: 1280, height: 720 } };
   const ctx = await b.newContext(ctxOpts);
   const p = await ctx.newPage();
+  await p.addInitScript(() => { let n = 0, t = performance.now(); window.__fps = 0; const f = () => { n++; const q = performance.now(); if (q - t > 2000) { window.__fps = n * 1000 / (q - t); n = 0; t = q; } requestAnimationFrame(f); }; requestAnimationFrame(f); });
   const cdp = eng === 'chromium' ? await ctx.newCDPSession(p) : null;
   const touchEv = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((q, i) => ({ x: q[0], y: q[1], id: i })) });
   const xy = (v) => v.split(',').map(Number);
-  const logs = [];
-  p.on('console', (m) => logs.push('[' + m.type() + '] ' + m.text()));
+  const logs = []; const T00 = Date.now();
+  p.on('console', (m) => { logs.push('[' + m.type() + '] ' + m.text()); if (process.env.LIVE) { console.log(((Date.now() - T00) / 1000).toFixed(1) + ' ' + m.text().slice(0, 300)); } });
+  p.on('crash', () => console.log('SEITE ABGESTUERZT'));
   p.on('pageerror', (e) => logs.push('[pageerror] ' + e.message));
   await p.goto(url, { waitUntil: 'load', timeout: 60000 });
   const t0 = Date.now();
@@ -73,12 +75,12 @@ const pw = require('playwright');
           for (let i = 1; i <= 12; i++) { await touchEv('touchMove', [[x1 + (x2 - x1) * i / 12, y1 + (y2 - y1) * i / 12]]); await p.waitForTimeout(25); }
           await touchEv('touchEnd', []);
         }
-        if (s.k === 'shot') { await p.screenshot({ path: out + '_' + s.v + '.png' }); }
+        if (s.k === 'shot') { console.log('bild ' + s.v + ' bei ' + el.toFixed(1) + ' fps ' + (await p.evaluate(() => window.__fps)).toFixed(0)); await p.screenshot({ path: out + '_' + s.v + '.png', timeout: 90000 }).catch((e) => console.log('kein Bild ' + s.v)); }
       }
     }
     await p.waitForTimeout(100);
   }
-  await p.screenshot({ path: out + '_end.png' });
+  await p.screenshot({ path: out + '_end.png', timeout: 90000 }).catch(() => console.log('kein Endbild'));
   const seen = {};
   for (const l of logs) { const k = l.slice(0, 600); seen[k] = (seen[k] || 0) + 1; }
   Object.entries(seen).slice(0, 60).forEach(([k, c]) => console.log((c > 1 ? c + 'x ' : '') + k));

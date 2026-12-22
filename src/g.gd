@@ -26,6 +26,9 @@ var ctrl := "desktop"
 signal ctrl_changed
 var simple_audio := false    # Browser ohne Threads: Ton ohne Effekte, falls es knackt
 var can_simple_audio := OS.has_feature("web") and not OS.has_feature("threads")
+# Grafik: "real" = Koerperkamera (Foto-Texturen, gebackenes Licht), "psx" = grobe Pixel
+const GFX_NAMES := {"real": "Realistisch", "psx": "PSX"}
+var gfx := "psx"
 var args := {}
 var mouse_sens := 0.0022
 var volume := 1.0
@@ -60,7 +63,12 @@ func default_ctrl() -> String:
 			return "touch"
 	return "desktop"
 
+func default_gfx() -> String:
+	# im Browser muss die realistische Fassung erst geladen werden: nur auf Wunsch
+	return "psx" if web or test else "real"
+
 func load_opts() -> void:
+	gfx = default_gfx()
 	mouse_sens = 0.0022
 	volume = 1.0
 	simple_audio = false
@@ -73,6 +81,9 @@ func load_opts() -> void:
 		var c := str(cf.get_value("opt", "ctrl", ctrl))
 		if c in CTRL_MODES:
 			ctrl = c
+		var g := str(cf.get_value("opt", "gfx", gfx))
+		if g in GFX_NAMES and not test:
+			gfx = g
 
 func set_ctrl(c: String) -> void:
 	if c in CTRL_MODES and c != ctrl:
@@ -113,6 +124,7 @@ func save_opts() -> void:
 	cf.set_value("opt", "vol", volume)
 	cf.set_value("opt", "simple_audio", simple_audio)
 	cf.set_value("opt", "ctrl", ctrl)
+	cf.set_value("opt", "gfx", gfx)
 	cf.save(SAVE)
 
 func set_flag(n: String, v = true) -> void:

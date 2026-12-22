@@ -9,3 +9,4 @@ dl/
 # Testausgaben
 shots/
 __pycache__/
+tools/.venv/

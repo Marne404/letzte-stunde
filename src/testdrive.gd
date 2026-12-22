@@ -78,6 +78,53 @@ func _ready() -> void:
 						last = txt
 					row += str(int(round(G.ui.sub.modulate.a * 9.0)))
 				print("SUB ", row, "  | ", last.left(46))
+			"real":
+				var t0 := Time.get_ticks_msec()
+				G.main.set_real(c[1] == "1")
+				print("REAL ", c[1], " ", Time.get_ticks_msec() - t0, " ms")
+			"key":
+				# echter Tastendruck ueber die Eingabekette: key Escape
+				for pr in [true, false]:
+					var ke := InputEventKey.new()
+					ke.keycode = OS.find_keycode_from_string(c[1])
+					ke.physical_keycode = ke.keycode
+					ke.pressed = pr
+					Input.parse_input_event(ke)
+					await get_tree().create_timer(0.08, true, false, true).timeout
+			"vis":
+				G.world.find_child("City", true, false).nodes[c[1]].visible = c[2] == "1"
+			"credits":
+				G.director.seq += 1
+				G.director.phase = "credits"
+				G.director.acts.credits(G.director.seq, "LETZTE STUNDE", "Test")
+			"acts":
+				var aa := []
+				for i in range(2, c.size()):
+					aa.append(str_to_var(c[i]))
+				G.director.acts.callv(c[1], aa)
+			"left":
+				# alte Netze, die in der realistischen Fassung noch zu sehen sind
+				for m in G.world.find_children("*", "MeshInstance3D", true, false):
+					if m.has_meta("real") or m.layers == Real.LAYER or not m.is_visible_in_tree() or m.layers == 0:
+						continue
+					var lm: Material = m.get_active_material(0) if m.mesh and m.mesh.get_surface_count() > 0 else null
+					print("LEFT ", str(G.world.get_path_to(m)).left(70), " @", m.global_position.snapped(Vector3.ONE * 0.1), " ", lm.shader.resource_path.get_file() if lm is ShaderMaterial else "-", " ", lm.resource_name if lm else "")
+			"who":
+				# sichtbare Netze, deren Kasten den Punkt enthaelt: who x y z
+				var wp := Vector3(float(c[1]), float(c[2]), float(c[3]))
+				for m in G.main.find_children("*", "MeshInstance3D", true, false):
+					var mi: MeshInstance3D = m
+					if mi.is_visible_in_tree() and (mi.global_transform * mi.get_aabb()).grow(0.1).has_point(wp):
+						var am := mi.get_active_material(0)
+						print("WHO ", mi.get_path(), " mat=", am.resource_name if am else "-", " ", am.shader.resource_path.get_file() if am is ShaderMaterial else "", " layers=", mi.layers, " box=", (mi.global_transform * mi.get_aabb()).position.snapped(Vector3.ONE * 0.1), (mi.global_transform * mi.get_aabb()).size.snapped(Vector3.ONE * 0.1))
+			"setmat":
+				# Materialwert der neuen Welt aendern: setmat <Name|lit|Zone> <Parameter> <Ausdruck>
+				var ex := Expression.new()
+				ex.parse(c[3])
+				var sm: ShaderMaterial = Real._mat.get(c[1])
+				print("MAT ", c[1], " ", sm.shader.resource_path.get_file() if sm else "fehlt", " vorher=", sm.get_shader_parameter(c[2]) if sm else null)
+				if sm:
+					sm.set_shader_parameter(c[2], ex.execute())
 			"free":
 				G.player.can_move = true
 			"call":
@@ -91,6 +138,16 @@ func _ready() -> void:
 				Engine.time_scale = float(c[1])
 			"print":
 				print("TEST ", " ".join(c.slice(1)), " pos=", G.player.global_position, " zone=", G.main.zone, " loop=", G.loop_no, " phase=", G.director.get("phase"), " exp=", snapped(G.main.exposure, 0.01), " fps=", Engine.get_frames_per_second(), " t=", snapped(G.director.loop_t, 0.1), " obj=", Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME), " prim=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), " dc=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+			"standup":
+				# drueckt E, bis der Spieler laufen kann
+				var tw := 0.0
+				while tw < 70.0 and not (G.player.can_move and not G.player.seated and G.director.phase == "walk"):
+					Input.action_press("use")
+					await get_tree().create_timer(0.1, true, false, true).timeout
+					Input.action_release("use")
+					await get_tree().create_timer(0.7, true, false, true).timeout
+					tw += 0.8
+				print("STANDUP ", tw)
 			"goto":
 				# laeuft wie ein Spieler zu einem Punkt: goto x z [sprint]
 				var tgt := Vector3(float(c[1]), 0, float(c[2]))
@@ -116,6 +173,9 @@ func _ready() -> void:
 				var fd := Vector3(float(c[1]), float(c[2]), float(c[3])) - cp
 				G.player.yaw = atan2(-fd.x, -fd.z)
 				G.player.pitch = atan2(fd.y, Vector2(fd.x, fd.z).length())
+			"put":
+				# stellt eine Figur auf: put <id> x y z drehung animation
+				G.director.place(c[1], Vector3(float(c[2]), float(c[3]), float(c[4])), float(c[5]), c[6])
 			"npc":
 				# schaut eine Figur an und nennt ihre Lage: npc <id>
 				var nn: Node3D = G.director.npcs[c[1]]

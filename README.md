@@ -1,6 +1,6 @@
 # Letzte Stunde
 
-Ein kurzes First-Person-Horrorspiel im PSX-Look mit Bodycam-Kamera. Der Schultag geht zu Ende, der Heimweg ist ein bisschen zu leise – und kaum stehst du vor der Haustür, klingelt schon wieder die letzte Stunde.
+Ein kurzes First-Person-Horrorspiel mit Bodycam-Kamera, wahlweise im PSX-Look oder realistisch (Pausemenü → Grafik). Der Schultag geht zu Ende, der Heimweg ist ein bisschen zu leise – und kaum stehst du vor der Haustür, klingelt schon wieder die letzte Stunde.
 
 **Im Browser spielen:** https://marne404.github.io/letzte-stunde/
 
@@ -32,6 +32,8 @@ Der Spielstand wird pro Schleife im Browser gespeichert. Sprache: Deutsch.
 ## Aufbau
 
 - `src/` – Spiellogik in GDScript (Godot 4.7, Compatibility-Renderer). Die Welt wird vollständig im Code gebaut.
+- `src/real.gd`, `shaders/real/` – realistische Grafik: Foto-Texturen, vorberechnetes Licht, Körperkamera-Linse. Im Browser wird sie erst beim Einschalten nachgeladen (`docs/real_*.pck.gz`).
+- `tools/real/` – baut die realistische Welt in Blender (`queue.sh`, `bl.sh`), Figuren, Texturen und die Browser-Pakete (`pack.py`).
 - `shaders/` – PSX-Material (Vertex-Snapping, affine Texturen), Himmel, Kamera-/Linsen-Effekte.
 - `tools/` – Hilfsskripte: Asset-Aufbereitung, automatische Testläufe, Web-Build.
 - `web/` – Startseite für den Web-Export.

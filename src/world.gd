@@ -68,6 +68,7 @@ func add_zone(name: String, lo: Vector3, hi: Vector3) -> void:
 # --- Kleinteile -------------------------------------------------------------
 
 func desk(b: Build, x: float, z: float, with_chair := true) -> void:
+	Build.mark("desk", {"x": x, "z": z}, b.xf.translated_local(b.origin))
 	b.box(Vector3(x - 0.27, 0.72, z - 0.36), Vector3(x + 0.27, 0.76, z + 0.36), "desk", false)
 	b.box(Vector3(x - 0.25, 0.58, z - 0.34), Vector3(x + 0.2, 0.6, z + 0.34), "metal_dark", false)
 	for dx in [-0.24, 0.24]:
@@ -76,20 +77,26 @@ func desk(b: Build, x: float, z: float, with_chair := true) -> void:
 	b.collide(Vector3(x - 0.27, 0, z - 0.36), Vector3(x + 0.27, 0.76, z + 0.36), "wood")
 	if with_chair:
 		chair(b, x + 0.62, z)
+	Build.unmark()
 
 func chair(b: Build, x: float, z: float) -> void:
+	Build.mark("chair", {"x": x, "z": z}, b.xf.translated_local(b.origin))
 	b.box(Vector3(x - 0.2, 0.43, z - 0.2), Vector3(x + 0.2, 0.46, z + 0.2), "wood", false)
 	b.box(Vector3(x + 0.18, 0.62, z - 0.2), Vector3(x + 0.21, 0.86, z + 0.2), "wood", false)
 	for dx in [-0.18, 0.18]:
 		for dz in [-0.18, 0.18]:
 			b.box(Vector3(x + dx - 0.012, 0, z + dz - 0.012), Vector3(x + dx + 0.012, 0.86 if dx > 0 else 0.43, z + dz + 0.012), "metal_dark", false)
+	Build.unmark()
 
 func lamp_box(b: Build, pos: Vector3, along_x: bool, on: bool) -> void:
+	Build.mark("lampbox", {"p": Build.rec_v(pos), "ax": along_x, "on": on})
 	var hx := 0.6 if along_x else 0.12
 	var hz := 0.12 if along_x else 0.6
 	b.box(pos - Vector3(hx, 0.05, hz), pos + Vector3(hx, 0, hz), "lamp_cold" if on else "lamp_off", false)
+	Build.unmark()
 
 func window_frame(b: Build, axis: String, at: float, c: float, w: float, y0: float, y1: float, thick := 0.24) -> void:
+	Build.mark("window", {"axis": axis, "at": at, "c": c, "w": w, "y0": y0, "y1": y1, "thick": thick})
 	# Rahmen + Sprossen um eine Wandoeffnung
 	var t := 0.05
 	var h := thick * 0.5
@@ -108,6 +115,7 @@ func window_frame(b: Build, axis: String, at: float, c: float, w: float, y0: flo
 		b.box(Vector3(at - h, y0, c + w / 2 - t), Vector3(at + h, y1, c + w / 2), "frame", false)
 		b.box(Vector3(at - 0.02, y0, c - t / 2), Vector3(at + 0.02, y1, c + t / 2), "frame", false)
 		b.collide(Vector3(at - 0.04, y0, c - w / 2), Vector3(at + 0.04, y1, c + w / 2), "glass")
+	Build.unmark()
 
 # --- Schule -----------------------------------------------------------------
 
@@ -299,6 +307,7 @@ func _yard() -> void:
 	soft_walls.append({"box": AABB(Vector3(-14.2, -1, 10.6), Vector3(34, 5, 14)), "text": ""})
 
 func tree(pos: Vector3, kind: int, scale := 1.0, summer := false) -> Node3D:
+	Build.mark("tree", {"p": Build.rec_v(pos), "kind": kind, "s": scale, "summer": summer})
 	var f := "nature/tree0%d%s.glb" % [clampi(kind, 1, 6), "" if summer else "_winter"]
 	var tx := "nature/tree0%d_%s" % [clampi(kind, 1, 6), "summer" if summer else "winter"]
 	var n := Props.spawn(self, f, pos + Vector3(0, 0.3, 0), rnd.randf_range(0, 360), scale * 1.9, {"cut": true, "tex": tx})
@@ -313,12 +322,16 @@ func tree(pos: Vector3, kind: int, scale := 1.0, summer := false) -> Node3D:
 	body.add_child(cs)
 	add_child(body)
 	body.position = pos
+	Build.unmark()
 	return n
 
 func bush(pos: Vector3, kind: int, scale := 1.0, summer := false) -> Node3D:
+	Build.mark("bush", {"p": Build.rec_v(pos), "kind": kind, "s": scale, "summer": summer})
 	var f := "nature/bush0%d%s.glb" % [clampi(kind, 1, 3), "" if summer else "_winter"]
 	var tx := "nature/bush%d_%s" % [clampi(kind, 1, 3), "summer" if summer else "winter"]
-	return Props.spawn(self, f, pos, rnd.randf_range(0, 360), scale * 1.3, {"cut": true, "tex": tx})
+	var n := Props.spawn(self, f, pos, rnd.randf_range(0, 360), scale * 1.3, {"cut": true, "tex": tx})
+	Build.unmark()
+	return n
 
 # --- Strassen ---------------------------------------------------------------
 
@@ -398,6 +411,7 @@ const WINDOWS := ["t:window_dark", "t:window_dark", "t:window_dark", "u:window_l
 
 # Haus in lokalen Koordinaten: Front zeigt nach +Z, Mitte der Front liegt im Ursprung.
 func house(b: Build, origin: Vector3, yaw_deg: float, w: float, d: float, style: int, garage := 0, lit_bias := 0) -> void:
+	Build.mark("house", {"w": w, "d": d, "style": style, "garage": garage, "lit": lit_bias}, Transform3D(Basis(Vector3.UP, deg_to_rad(yaw_deg)), origin))
 	b.xf = Transform3D(Basis(Vector3.UP, deg_to_rad(yaw_deg)), origin)
 	var wall: String = WALLS[style % WALLS.size()]
 	var roof := "roof" if style % 3 != 1 else "roof_dark"
@@ -436,8 +450,10 @@ func house(b: Build, origin: Vector3, yaw_deg: float, w: float, d: float, style:
 	# Weg zur Tuer
 	b.box(Vector3(dx - 0.6, -0.02, 0.9), Vector3(dx + 0.6, 0.03, 4.0), "sidewalk", false, "ny")
 	b.xf = Transform3D.IDENTITY
+	Build.unmark()
 
 func fence_run(b: Build, a: Vector3, c: Vector3, mat := "fence", h := 1.7) -> void:
+	Build.mark("fence", {"a": Build.rec_v(a), "c": Build.rec_v(c), "mat": mat, "h": h})
 	# gerade Zaun-/Heckenstrecke entlang X oder Z
 	var lo := Vector3(min(a.x, c.x), 0, min(a.z, c.z))
 	var hi := Vector3(max(a.x, c.x), h, max(a.z, c.z))
@@ -447,6 +463,7 @@ func fence_run(b: Build, a: Vector3, c: Vector3, mat := "fence", h := 1.7) -> vo
 	else:
 		lo.z -= t; hi.z += t
 	b.box(lo, hi, mat, true)
+	Build.unmark()
 
 func _houses() -> void:
 	var b := Build.new(self, "houses", OUT)
@@ -644,6 +661,7 @@ func _bedroom(f: float) -> void:
 # --- Strassenmoebel ---------------------------------------------------------
 
 func street_lamp(pos: Vector3, yaw: float, on := true) -> Dictionary:
+	Build.mark("streetlamp", {"p": Build.rec_v(pos), "yaw": yaw, "on": on})
 	var n := Props.spawn(self, "street/lamp.glb", pos, yaw, 0.82, {"col": false})
 	var body := Build.object(self, "lampcol", OUT)
 	body.collide(pos + Vector3(-0.12, 0, -0.12), pos + Vector3(0.12, 3, 0.12), "metal")
@@ -653,12 +671,16 @@ func street_lamp(pos: Vector3, yaw: float, on := true) -> Dictionary:
 	g.visible = on
 	var d := {"pos": head, "light": l, "glow": g, "on": on, "node": n, "base": pos}
 	lamps.append(d)
+	Build.unmark()
 	return d
 
 func car(file: String, pos: Vector3, yaw: float, opts := {}) -> Node3D:
+	Build.mark("car", {"file": file, "p": Build.rec_v(pos), "yaw": yaw})
 	var o := {"col": true, "surf": "metal"}
 	o.merge(opts, true)
-	return Props.spawn(self, file, pos, yaw, o.get("scale", 1.0), o)
+	var n := Props.spawn(self, file, pos, yaw, o.get("scale", 1.0), o)
+	Build.unmark()
+	return n
 
 func _street_props() -> void:
 	# Laternen: Schulstrasse Ostseite, Birkenweg abwechselnd. Die vor Nr. 17 ist kaputt.

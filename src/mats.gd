@@ -74,6 +74,17 @@ static var DEF := {
 static var _cache := {}
 static var _tex := {}
 static var _missing := {}
+static var board := ""            # Text, der gerade an der Tafel steht
+
+static func live() -> Dictionary:
+	return _cache
+
+# Tafelbild wechseln (in beiden Grafikstilen)
+static func set_board(n: String) -> void:
+	board = n
+	mat("board_dyn").set_shader_parameter("tex", Real.art(n) if Real.on else tex(n))
+	if Real.on:
+		Real.board_changed(tex(n))
 
 static func tex(name: String) -> Texture2D:
 	if _tex.has(name):

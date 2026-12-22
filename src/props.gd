@@ -30,6 +30,10 @@ static func spawn(parent: Node3D, path: String, pos: Vector3, yaw_deg := 0.0, sc
 	n.rotation_degrees.y = yaw_deg
 	n.scale = Vector3.ONE * scale
 	psxify(n, opts)
+	if Real.building:
+		Real.psx_props.append(n)
+	if Build.rec != null:
+		Build.rec.props.append({"path": path, "node": n, "opts": str(opts), "l": opts.get("layers", 1), "t": Build.rec_tag()})
 	if opts.get("col", false) and ps != null:
 		var bb := local_aabb(n)
 		var body := StaticBody3D.new()
@@ -143,4 +147,6 @@ static func omni(parent: Node3D, pos: Vector3, col: Color, energy: float, rng: f
 	l.light_specular = 0.0
 	parent.add_child(l)
 	l.position = pos
+	if Build.rec != null:
+		Build.rec.lights.append({"node": l, "c": Build.rec_c(col), "e": energy, "r": rng, "l": mask})
 	return l

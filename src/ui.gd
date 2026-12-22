@@ -209,7 +209,7 @@ func _build_pause() -> void:
 	pause_box.add_child(pause_lbl)
 
 func _pause_rows() -> Array:
-	var r := ["resume", "ctrl", "sens", "vol", "full"]
+	var r := ["resume", "gfx", "ctrl", "sens", "vol", "full"]
 	if G.can_simple_audio:
 		r.append("audio")
 	r.append("wipe")
@@ -219,6 +219,7 @@ func _pause_rows() -> Array:
 func _pause_text() -> void:
 	var names := {
 		"resume": "Weiter",
+		"gfx": "Grafik   < %s >%s" % [G.GFX_NAMES[G.gfx], G.main.gfx_note()],
 		"ctrl": "Steuerung   < %s >" % G.CTRL_NAMES[G.ctrl],
 		"sens": "Maus-/Wisch-Empfindlichkeit   < %d >" % int(round(G.mouse_sens / 0.0022 * 10.0)),
 		"vol": "Lautstärke   < %d >" % int(round(G.volume * 10.0)),
@@ -265,6 +266,8 @@ func toggle_pause() -> void:
 
 func _pause_adjust(d: float) -> void:
 	match _pause_rows()[_pause_sel]:
+		"gfx":
+			G.main.choose_gfx("psx" if G.gfx == "real" else "real")
 		"ctrl":
 			var i := G.CTRL_MODES.find(G.ctrl)
 			G.set_ctrl(G.CTRL_MODES[(i + (1 if d > 0.0 else G.CTRL_MODES.size() - 1)) % G.CTRL_MODES.size()])
@@ -283,7 +286,7 @@ func _pause_confirm() -> void:
 	match row:
 		"resume":
 			toggle_pause()
-		"ctrl":
+		"ctrl", "gfx":
 			_pause_adjust(1.0)
 		"full":
 			var w := get_window()
@@ -337,7 +340,7 @@ func _pause_touch(pos: Vector2) -> void:
 	if row != _pause_sel:
 		_wipe_armed = false
 	_pause_sel = row
-	if rows[row] in ["sens", "vol", "ctrl"]:
+	if rows[row] in ["sens", "vol", "ctrl", "gfx"]:
 		_pause_adjust(-1.0 if pos.x < pause_lbl.global_position.x + pause_lbl.size.x * 0.5 else 1.0)
 	else:
 		_pause_confirm()
